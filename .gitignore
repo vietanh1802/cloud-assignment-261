@@ -1,0 +1,32 @@
+# Tài liệu và script nội bộ của nhóm (chỉ giữ trên máy)
+docs/
+scripts/
+
+# Trạng thái import GitHub (chỉ dùng trên máy chạy script)
+scripts/.gh_import_state.json
+
+# Bản backup tạm
+docs/*.backup*.xlsx
+
+# File khóa tạm của Office
+~$*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node / CDK
+node_modules/
+cdk.out/
+
+# Bí mật và cấu hình máy
+.env
+*.pem
+.aws/
+
+# Hệ điều hành / editor
+.DS_Store
+Thumbs.db
+.vscode/
