@@ -1,0 +1,23 @@
+[14:11:12Z] traffic 2 req/s vào seminar-khoa-demo
+[14:11:16Z] ca chậm LATENCY_MS=1500 trong 180 giây
+[14:14:19Z] hết ca chậm
+[14:14:19Z] chờ alarm ở trạng thái OK trước khi đo
+[14:14:21Z] run 1: chạy bình thường 90 giây
+[14:15:54Z] run 1: đã bật lỗi (t_fault), chờ ALARM
+[14:16:28Z] run 1: ALARM
+[14:16:32Z] run 1: đã reset (t_reset), chờ OK
+[14:18:27Z] run 1: OK
+[14:18:39Z] run 1: TTD=32s TTR=114s (history)
+[14:18:39Z] run 2: chạy bình thường 90 giây
+[14:20:12Z] run 2: đã bật lỗi (t_fault), chờ ALARM
+[14:21:34Z] run 2: ALARM
+[14:21:37Z] run 2: đã reset (t_reset), chờ OK
+[14:23:31Z] run 2: OK
+[14:23:42Z] run 2: TTD=74s TTR=109s (history)
+[14:23:42Z] run 3: chạy bình thường 90 giây
+[14:25:16Z] run 3: đã bật lỗi (t_fault), chờ ALARM
+[14:26:27Z] run 3: ALARM
+[14:26:30Z] run 3: đã reset (t_reset), chờ OK
+[14:28:29Z] run 3: OK
+[14:28:41Z] run 3: TTD=70s TTR=116s (history)
+[14:28:52Z] xong: ok=1701 error=391; đã reset công tắc
