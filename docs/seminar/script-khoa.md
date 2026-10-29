@@ -1,7 +1,7 @@
 # Script thuyết trình: Bộ công cụ AWS, chi phí và kết luận
 
 **Seminar:** Observability trên AWS với CloudWatch, X-Ray và OpenTelemetry
-**Task:** S04 (#62) · **Người phụ trách:** Khoa · **Bản nháp:** 25/10/2026
+**Task:** S04 (#62) · **Người phụ trách:** Khoa · **Bản nháp:** 25/10/2026 · **Cập nhật:** 29/10/2026
 **Thời lượng:** khoảng 4 phút, 6 slide
 
 > Phần này không giải thích lại ba loại tín hiệu (S03, Nam), SLI/SLO/MTTD/MTTR hay OpenTelemetry/ADOT (S05, Việt Anh). Khi cần thì chỉ nhắc tên và trỏ về phần của hai bạn.
@@ -54,7 +54,7 @@ Metric cho ta biết hệ thống đang chậm, nhưng không nói chậm ở đ
 **Lời nói**
 Công cụ cuối cùng hay bị quên là CloudTrail. Log của ứng dụng cho biết code đã làm gì, nhưng không cho biết ai đã đổi cấu hình. Trong demo, lỗi tăng vọt vì có người đặt biến ERROR_RATE lên cao. Log của Lambda chỉ thấy lỗi xuất hiện, còn CloudTrail thì ghi lại đúng người nào đã sửa cấu hình hàm và vào phút nào. Bảng này tóm lại cả bộ công cụ: mỗi công cụ trả lời một câu hỏi khác nhau, và khi có sự cố, ta thường đi lần lượt từ trên xuống.
 
-> Ghi chú cho demo (S11): trong CloudTrail, tên sự kiện đầy đủ có hậu tố phiên bản API (`UpdateFunctionConfiguration20150331v2`). Kiểm tra trước xem sự kiện có hiển thị giá trị biến môi trường hay bị ẩn, để nói cho đúng.
+> Ghi chú cho demo (stack `SeminarKhoaAlarms`, đã kiểm tra ngày 29/10/2026): trong CloudTrail, tên sự kiện đầy đủ có hậu tố phiên bản API (`UpdateFunctionConfiguration20150331v2`). Sự kiện ghi đúng IAM user, thời điểm và IP, nhưng **giá trị biến môi trường bị ẩn** (`"environment": {}`). Vì vậy khi nói: CloudTrail cho biết *ai* sửa cấu hình và *lúc nào*, không cho biết giá trị mới của `ERROR_RATE`.
 
 ---
 
@@ -86,15 +86,14 @@ Câu hỏi thường gặp là: giám sát thế này có tốn tiền không? V
 |---|---|---|
 | **Log quá chi tiết** | Trả tiền theo GB ghi vào. Ví dụ ước tính: 1 triệu request/ngày, mỗi request 2 KB log DEBUG ≈ 60 GB/tháng ≈ $30, so với ≈ $3 nếu chỉ ghi 200 byte ở mức INFO. | Production để mức INFO, chỉnh mức log bằng biến môi trường · không ghi cả payload · lấy mẫu (sampling) log chi tiết |
 | **Metric nhiều chiều (high-cardinality)** | Mỗi tổ hợp giá trị dimension là một metric riêng. Dùng `userId` làm dimension cho 5.000 sinh viên tạo ra 5.000 metric, tức 5.000 × $0,30 = $1.500/tháng. | Dimension chỉ dùng giá trị ít biến động (tên hàm, mã trạng thái) · ID người dùng và requestId để trong log, khi cần thì truy vấn bằng Logs Insights |
-| **Không đặt thời hạn lưu log** | Log group mặc định **Never expire**, nên dung lượng lưu và tiền lưu tăng mãi theo thời gian. | Đặt retention ngay khi tạo, bằng IaC: demo dùng 3–7 ngày (CDK: `log_retention=logs.RetentionDays.ONE_WEEK`) |
+| **Không đặt thời hạn lưu log** | Log group mặc định **Never expire**, nên dung lượng lưu và tiền lưu tăng mãi theo thời gian. | Đặt retention ngay khi tạo, bằng IaC: demo dùng 7 ngày (CDK: `logs.LogGroup(..., retention=logs.RetentionDays.ONE_WEEK)`) |
 
-**Chi phí thật của demo** (Cost Explorer, lọc theo tag `Project=cloud-261-seminar`, xem S11):
-- Số lần chạy thử: ___ · Khoảng thời gian: ___ → ___
-- Tổng chi phí: ___ USD (CloudWatch: ___ · X-Ray: ___ · Lambda/DynamoDB: ___)
-- *Chưa có số lúc viết bản nháp; bổ sung ở S17.*
+**Chi phí thật của demo** (Cost Explorer, lọc theo tag `Project=cloud-261-seminar`, stack `SeminarKhoaAlarms`):
+- **Ước tính** (tính tay, ngày 29/10/2026): 1 lần chạy đo gồm ca chậm + 3 chu kỳ lỗi/reset, 14:10–14:29 UTC; ≈ 2.100 lần gọi Lambda, ≈ 2.100 trace X-Ray, vài MB log, 1 alarm (metric math 2 metric), 1 dashboard. Tất cả nằm trong free tier → **dưới $0,01** (khoản duy nhất ngoài free tier là vài lần gọi `GetMetricWidgetImage` để xuất ảnh dashboard, cỡ $0,001).
+- **Đã ghi nhận** (Cost Explorer): ___ USD. Cost Explorer cập nhật chậm tới 24 giờ và cần kích hoạt cost allocation tag `Project`; bổ sung ở S17.
 
 **Lời nói**
-Hóa đơn giám sát thường tăng vọt vì ba lý do. Thứ nhất là log quá chi tiết: AWS tính tiền theo từng GB ghi vào, nên để mức DEBUG ở production có thể làm chi phí tăng gấp mười lần. Thứ hai là metric có quá nhiều chiều: nếu lấy mã sinh viên làm dimension, năm nghìn sinh viên thành năm nghìn metric, khoảng một nghìn rưỡi đô mỗi tháng. Thông tin kiểu đó nên để trong log. Thứ ba là quên đặt thời hạn lưu log: mặc định log được giữ vĩnh viễn, nên hóa đơn lưu trữ tăng đều mỗi tháng. Demo của nhóm đặt sẵn thời hạn 3 đến 7 ngày trong code hạ tầng. Còn chi phí thật sau các lần chạy thử, nhóm lấy từ Cost Explorer theo tag của project: tổng cộng là ___ đô.
+Hóa đơn giám sát thường tăng vọt vì ba lý do. Thứ nhất là log quá chi tiết: AWS tính tiền theo từng GB ghi vào, nên để mức DEBUG ở production có thể làm chi phí tăng gấp mười lần. Thứ hai là metric có quá nhiều chiều: nếu lấy mã sinh viên làm dimension, năm nghìn sinh viên thành năm nghìn metric, khoảng một nghìn rưỡi đô mỗi tháng. Thông tin kiểu đó nên để trong log. Thứ ba là quên đặt thời hạn lưu log: mặc định log được giữ vĩnh viễn, nên hóa đơn lưu trữ tăng đều mỗi tháng. Demo của em đặt sẵn thời hạn 7 ngày trong code hạ tầng. Còn chi phí của chính demo: em ước tính dưới một xu vì mọi thứ nằm trong free tier, và số đã ghi nhận trên Cost Explorer theo tag của project là ___ đô.
 
 ---
 
