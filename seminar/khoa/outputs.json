@@ -1,0 +1,9 @@
+{
+  "SeminarKhoaAlarms": {
+    "DashboardName": "SeminarKhoa",
+    "FunctionName": "seminar-khoa-demo",
+    "AlarmName": "seminar-khoa-demo-error-rate",
+    "TopicArn": "arn:aws:sns:us-east-1:334737651335:SeminarKhoaAlarms-AlarmTopicD01E77F9-9mfEP3LY4rB8",
+    "LogGroupName": "/aws/lambda/seminar-khoa-demo"
+  }
+}

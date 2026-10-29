@@ -1,6 +1,6 @@
 # Tài liệu và script nội bộ của nhóm (chỉ giữ trên máy)
-docs/
-scripts/
+/docs/
+/scripts/
 
 # Trạng thái import GitHub (chỉ dùng trên máy chạy script)
 scripts/.gh_import_state.json
