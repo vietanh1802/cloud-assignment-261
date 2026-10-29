@@ -1,0 +1,14 @@
+.venv/
+build/
+cdk.out/
+out.json
+deployed.zip
+__pycache__/
+.pytest_cache/
+*.aux
+*.log
+*.nav
+*.out
+*.snm
+*.toc
+*.vrb
