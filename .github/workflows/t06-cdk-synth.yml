@@ -13,7 +13,7 @@ jobs:
 
     defaults:
       run:
-        working-directory: tests/smoke/t06_cdk
+        working-directory: project/tests/smoke/t06_cdk
 
     steps:
       - name: Download repository
@@ -42,6 +42,6 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: t06-cdk-template
-          path: tests/smoke/t06_cdk/cdk.out/T06CdkSmokeStack.template.json
+          path: project/tests/smoke/t06_cdk/cdk.out/T06CdkSmokeStack.template.json
           if-no-files-found: error
           retention-days: 7

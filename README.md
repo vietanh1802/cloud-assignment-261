@@ -120,13 +120,20 @@ CloudWatch: queue depth, errors, throttling, latency
 | Weeks 12–14 | Seminar presentation in class |
 | 12/12/2026 | Final submission: report, slides, source code, presentation videos |
 
-## Planned repository layout
+## Repository layout
+
+This repository holds **source code only** (application code, AWS CDK infrastructure, tests and demo scripts). Slides, presentation scripts, screenshots and measurement results are kept outside GitHub.
 
 ```
-infra/      AWS CDK stacks
-backend/    Lambda functions (receiver, worker, versions 1–3)
-web/        Static web UI (S3 + CloudFront)
-loadtest/   k6 scripts and the EC2 load generator
-analysis/   Notebooks and exported CloudWatch data
-seminar/    Observability demo (Lambda + ADOT + Jaeger)
+project/        Mini-project: course registration system
+  infra/        AWS CDK stacks (planned)
+  backend/      Lambda functions: receiver, worker, versions 1–3 (planned)
+  web/          Static web UI on S3 + CloudFront (planned)
+  loadtest/     k6 scripts and the EC2 load generator (planned)
+  analysis/     Analysis notebooks (planned)
+  tests/smoke/  Smoke tests for the AWS toolchain
+seminar/        Seminar: observability demos
+  logs/         Structured logs, Logs Insights, metric filter + alarm, local Jaeger
+  alarms/       Metrics, dashboard, SLO-based alarm + SNS email, TTD/TTR measurement
+.github/        CI workflows
 ```

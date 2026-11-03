@@ -1,12 +1,20 @@
-# Tài liệu và script nội bộ của nhóm (chỉ giữ trên máy)
-/docs/
-/scripts/
+# Mọi file không đưa lên GitHub (tài liệu, slide, script nội bộ, file tạm) để trong .tmp/
+/.tmp/
 
-# Trạng thái import GitHub (chỉ dùng trên máy chạy script)
-scripts/.gh_import_state.json
+# Lưới an toàn: file không phải code lỡ nằm ngoài .tmp/ hoặc do script sinh ra
+**/presentation/
+**/evidence/
+*.pdf
+*.pptx
+*.docx
+*.xlsx
+*.drawio
+*.tex
+*.log
+*.csv
 
-# Bản backup tạm
-docs/*.backup*.xlsx
+# Output deploy (có account ID, ARN)
+**/outputs.json
 
 # File khóa tạm của Office
 ~$*
@@ -16,10 +24,12 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+.pytest_cache/
 
 # Node / CDK
 node_modules/
 cdk.out/
+build/
 
 # Bí mật và cấu hình máy
 .env
@@ -30,6 +40,3 @@ cdk.out/
 .DS_Store
 Thumbs.db
 .vscode/
-
-# Output của cdk deploy --outputs-file (có account ID, ARN)
-**/outputs.json
