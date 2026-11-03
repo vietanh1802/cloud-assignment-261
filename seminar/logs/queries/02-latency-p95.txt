@@ -1,0 +1,2 @@
+filter ispresent(latency_ms)
+| stats count() as requests, pct(latency_ms, 95) as p95_ms, max(latency_ms) as max_ms by bin(1m)
