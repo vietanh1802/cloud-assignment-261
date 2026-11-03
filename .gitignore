@@ -30,3 +30,6 @@ cdk.out/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Output của cdk deploy --outputs-file (có account ID, ARN)
+**/outputs.json
