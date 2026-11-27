@@ -1,24 +1,6 @@
 % Backup slides for the error-mode incident demo. See SOURCES.md for attribution.
 
 \begin{frame}
-\frametitle{Measurement Definitions}
-\small
-\begin{tabular}{@{}L{0.27\textwidth}L{0.65\textwidth}@{}}
-\toprule
-\textbf{Quantity} & \textbf{Definition for this experiment}\\
-\midrule
-Detection delay & Alarm email received minus switch flipped to \texttt{true}.\\[6pt]
-Recovery after rollback & Fault rate back at baseline minus switch flipped to \texttt{false}.\\[6pt]
-Fault rate & Faults / requests of \texttt{POST /api/completeadoption}, Application Signals.\\[6pt]
-p99 latency & Application Signals p99 of the same operation in the phase window.\\[6pt]
-Aurora connections & Peak of the RDS \texttt{DatabaseConnections} metric in the phase window.\\
-\bottomrule
-\end{tabular}\par\medskip
-{\small All times in UTC. Values come from one run.}
-\note{These definitions fix what each number on the results slide means. The switch times come from our command log and CloudTrail. The alarm time is the email receipt time. A dashboard observation, an alarm state change and an email are three different moments; we use the email because that is when a human is paged.}
-\end{frame}
-
-\begin{frame}
 \frametitle{Questions We Expect}
 \small
 \begin{itemize}

@@ -1,358 +1,216 @@
-% Error-mode incident demo on the AWS One Observability Demo (PetAdoptions).
-% Source inspected: aws-samples/one-observability-demo, revision 0ec6e5f. See SOURCES.md.
-\tikzset{
-  hot/.style={stage,draw=BKOrange,fill=BKOrange!12,very thick},
-  dim/.style={stage,draw=gray!60,fill=gray!8,text=gray},
-  store/.style={stage,minimum height=0.62cm,text width=2.6cm,font=\scriptsize},
-  phase/.style={draw=#1,fill=#1!8,rounded corners=3pt,thick,text width=3.55cm,minimum height=3.1cm,align=left,font=\small,inner sep=5pt},
-  phasehead/.style={font=\small\bfseries,text=#1},
-}
+% Demo: observing PetAdoptions on AWS (aws-samples/one-observability-demo, revision 0ec6e5f). See SOURCES.md.
+% Diagrams: images/part4/*.drawio (draw.io, exported to PDF with crop). Screenshots: images/demo/.
 
-\section{PetAdoptions Incident Demo}
+\newcommand{\stepstrip}[1]{{\centering\includegraphics[width=\linewidth,height=0.9cm,keepaspectratio]{images/part4/step#1.pdf}\par}\medskip}
+\newcommand{\howto}[3]{\textbf{Open}\par{\footnotesize #1}\par\medskip\textbf{Observe}\par{\footnotesize #2}\par\medskip\textbf{Result}\par{\footnotesize #3}}
 
-% ---------------------------------------------------------------- 1
+\section{Demo: PetAdoptions on AWS}
+
+% ---------------------------------------------------------------- system
 \begin{frame}
-\frametitle{The Demo Application}
-\small
-\textbf{One Observability Demo} (AWS Samples): a pet adoption website built from microservices on real AWS infrastructure.\par\medskip
+\frametitle{System Under Observation: PetAdoptions}
 \centering
-\begin{tikzpicture}[>=Stealth]
-\node[stage,text width=2.3cm] (tg) {Traffic generator\\\scriptsize Lambda, every 2 min};
-\node[stage,text width=2.1cm,right=0.7cm of tg] (ps) {petsite-net\\\scriptsize .NET on EKS};
-\node[hot,text width=3.2cm,right=0.8cm of ps] (pay) {payforadoption-go\\\scriptsize Go on ECS Fargate};
-\node[store,right=0.8cm of pay,yshift=0.78cm] (aur) {Aurora PostgreSQL};
-\node[store,right=0.8cm of pay] (ddb) {DynamoDB};
-\node[store,right=0.8cm of pay,yshift=-0.78cm] (sqs) {SQS};
-\node[stage,text width=3.5cm,minimum height=0.7cm,above=0.55cm of pay,font=\scriptsize,draw=BKOrange,dashed] (ssm) {SSM Parameter Store\\\texttt{/petstore/errormode1}\\{\tiny\color{BKOrange}read on every payment request}};
-\node[dim,text width=2.3cm,minimum height=0.7cm,below=0.55cm of ps,font=\scriptsize] (oth) {petsearch, petlist-\\adoptions, petfood};
-\draw[->,thick] (tg)--(ps);
-\draw[->,thick] (ps)--node[above,font=\scriptsize]{pay}(pay);
-\draw[->,thick] (pay.east)--(aur.west);
-\draw[->,thick] (pay.east)--(ddb.west);
-\draw[->,thick] (pay.east)--(sqs.west);
-\draw[->,dashed,BKOrange,thick] (ssm)--(pay);
-\draw[->,gray] (ps)--(oth);
-\draw[->,gray] (oth.east)-|([xshift=-0.35cm]aur.west|-oth.east)--([xshift=-0.35cm]aur.west|-aur.west)--(aur.west);
-\end{tikzpicture}\par\medskip
-\raggedright
-\begin{itemize}
-\item \textbf{Real traffic:} simulated users walk Home $\rightarrow$ Adopt $\rightarrow$ \textbf{Pay} $\rightarrow$ Food $\rightarrow$ Checkout.
-\item \textbf{Our focus:} the payment step, \texttt{POST /api/completeadoption}.
-\end{itemize}
-\websource{AWS sample: microservices}{https://aws-samples.github.io/one-observability-demo/microservices/}
-\note{This is the AWS sample application we deployed. It is not a toy written for the seminar: the frontend runs on EKS, the payment service on ECS Fargate, and the data lives in Aurora PostgreSQL, DynamoDB and SQS. A Lambda traffic generator simulates five users every two minutes, so there is always real traffic. We follow one step of the user journey, the payment. Notice the dashed box: the payment service reads one configuration value on every request. That value is our fault switch. The grey services share the same Aurora database, which matters later.}
+\includegraphics[width=\linewidth,height=6.2cm,keepaspectratio]{images/part4/deploy.pdf}\par\smallskip
+\raggedright\small
+Each service is instrumented differently; all telemetry is collected in Amazon CloudWatch.
+\codesource{architecture documentation}
+\note{This is the physical view of PetAdoptions, the sample shop used in the AWS One Observability workshop. Simulated users call the web front end, petsite, on Amazon EKS. Petsite calls four services on ECS Fargate. Each service uses a different language and a different instrumentation method; that variety is the purpose of the sample. All of them send logs, traces and metrics to CloudWatch, at the bottom. We follow the payment service, payforadoption. It reads one parameter from Parameter Store, and every change to that parameter is recorded by CloudTrail.}
 \end{frame}
 
-% ---------------------------------------------------------------- 2
+% ---------------------------------------------------------------- pipeline
 \begin{frame}
-\frametitle{From OpenTelemetry to AWS}
-\small
-\begin{tabular}{@{}L{0.18\textwidth}L{0.38\textwidth}L{0.36\textwidth}@{}}
-\toprule
-\textbf{Signal} & \textbf{Produced by} & \textbf{Analysed in}\\
-\midrule
-Traces & OpenTelemetry Go SDK $\rightarrow$ CloudWatch agent (OTLP) & AWS X-Ray: traces and trace map\\[5pt]
-Service metrics & Application Signals, derived from the same spans & CloudWatch Application Signals\\[5pt]
-Resource metrics & Container Insights; Amazon RDS & CloudWatch Metrics\\[5pt]
-Logs & JSON log lines carrying \texttt{trace\_id} & CloudWatch Logs Insights\\[5pt]
-Outside-in checks & Synthetics canary, every minute & CloudWatch Synthetics\\[5pt]
-Change events & Every AWS API call & AWS CloudTrail\\
-\bottomrule
-\end{tabular}\par\bigskip
-\centering\textbf{Instrument once with an open standard, analyse on AWS.}
-\websource{AWS sample: observability patterns}{https://aws-samples.github.io/one-observability-demo/architecture/observability/}
-\note{This slide connects the OpenTelemetry section with AWS. The payment service is written in Go and instrumented with the OpenTelemetry SDK. It sends spans over OTLP to a CloudWatch agent sidecar, which forwards them to X-Ray and also derives Application Signals metrics such as latency, faults and request volume. Logs are JSON and carry the trace ID, so we can jump from a trace to its log lines. Container Insights and RDS give resource pressure, the canary gives the outside-in view, and CloudTrail records configuration changes. The other services in the sample use other approaches, such as ADOT auto-instrumentation, but the backend stays the same.}
+\frametitle{Telemetry Flow of the Payment Service}
+\centering
+\includegraphics[width=\linewidth,height=6.2cm,keepaspectratio]{images/part4/deploy-logs.pdf}\par\smallskip
+\raggedright\small
+Log lines and spans leave the payment service by separate paths; the trace ID links them.
+\codesource{payforadoption-go and the ECS service construct}
+\note{This is the same map as before, with everything except the payment service greyed out. The payment service sends its telemetry to CloudWatch by two paths. First, it writes JSON log lines to standard error, and the ECS awslogs driver ships them to the service's own log group. Second, it creates spans with the OpenTelemetry SDK and sends them over OTLP to the CloudWatch agent sidecar, which forwards traces to X-Ray and derives latency and fault metrics for Application Signals. On the left is one log line from that log group. Its trace ID is the same as the ID of the trace in X-Ray, which is how we will move from a trace to its logs in step four.}
 \end{frame}
 
-% ---------------------------------------------------------------- 3
+% ---------------------------------------------------------------- alerting
+\begin{frame}
+\frametitle{Alerting on the Payment SLO}
+\centering
+\includegraphics[width=\linewidth,height=1.6cm,keepaspectratio]{images/part4/alerting.pdf}\par\bigskip
+\raggedright\small
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{SLI}\quad successful payments / valid payments\\[4pt]
+\textbf{SLO}\quad \SloGoal\% over a \SloWindow{} window\\[4pt]
+\textbf{Error budget}\quad 1\% of payments
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{Burn rate}\quad $\dfrac{\text{bad fraction}}{\text{budget}} = \dfrac{0.70}{0.01} = 70$\par\smallskip
+At this rate the 1-hour budget is spent in under a minute.
+\end{column}
+\end{columns}\par\bigskip
+An alert is raised when customers are affected, not when a resource metric changes.\par
+{\scriptsize The SLO and the alarm are configured by the team; they are not part of the sample.}
+\theorysource{15--17}
+\note{In production nobody watches dashboards all day, so alerting decides when a person is involved. Application Signals measures the share of successful payments. The objective is ninety-nine percent over one hour, which leaves an error budget of one percent. A burn-rate alarm fires when the budget is spent much faster than allowed and sends an email through SNS. If seventy percent of payments fail, the budget burns seventy times too fast.}
+\end{frame}
+
+% ---------------------------------------------------------------- scenario
 \begin{frame}[fragile]
-\frametitle{The Fault Switch}
+\frametitle{Incident Scenario: Error Mode}
 \small
 \begin{columns}[T]
-\begin{column}{0.50\textwidth}
-\textbf{Built into the payment service}\par\smallskip
-\begin{lstlisting}
-func (r *repo) ErrorModeOn(ctx) bool {
-  res, err := ssm.GetParameter(ctx,
-      "/petstore/errormode1")
-  if err != nil { return false }
-  return res.Value == "true"
-}
-\end{lstlisting}
-{\scriptsize Condensed from \texttt{repository.go}, lines 561--573.}
-\end{column}
-\begin{column}{0.46\textwidth}
-\textbf{One command, no redeployment}\par\smallskip
+\begin{column}{0.40\textwidth}
+The sample provides an error mode ``for workshop scenarios''. It is enabled by one parameter, without a redeployment:
 \begin{lstlisting}
 aws ssm put-parameter \
   --name /petstore/errormode1 \
   --type String --overwrite \
   --value true
 \end{lstlisting}
-\medskip
-\begin{itemize}
-\item \texttt{true}: payments start to degrade.
-\item \texttt{false}: normal behaviour.
-\end{itemize}
 \end{column}
-\end{columns}
-\codesource{payforadoption-go, repository.go and service.go}
-\note{The sample application already contains a fault switch. On every payment request the Go service reads the Parameter Store value slash petstore slash errormode1. If it is true, the request enters a degradation scenario. We do not modify or rebuild any code. One CLI call flips the switch, and the next requests behave differently. This also mimics a common real incident: somebody changes a configuration value and production breaks.}
+\begin{column}{0.56\textwidth}
+Each payment then follows one of four paths:\par\smallskip
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l l l@{}}
+\toprule
+\textbf{Share} & \textbf{Value of \texttt{degradation}} & \textbf{Outcome}\\
+\midrule
+20\% & circuit breaker open & fails\\
+20\% & system stress & fails\\
+30\% & database connection exhaustion & fails\\
+30\% & default & slow\\
+\bottomrule
+\end{tabular}
+\end{column}
+\end{columns}\par\bigskip
+About 70\% of payments fail. The shares are probabilities in the code, not measurements.
+\codesource{payforadoption-go README and utils.go}
+\note{To have something to observe, we use the error mode that the sample provides for workshops. The payment service reads this parameter on every request. When it is true, each payment follows one of four paths: three fail and one is only slow. The middle column is the exact value written to the log, which we will find in step four. A configuration change that breaks production is also a common cause of real incidents. Khoa enabled error mode a few minutes ago.}
 \end{frame}
 
-% ---------------------------------------------------------------- 4
+% ---------------------------------------------------------------- step 1
 \begin{frame}
-\frametitle{What the Switch Breaks}
+\frametitle{Step 1: Detect the Incident}
+\stepstrip{1}
 \small
-Each payment request randomly takes one of four paths:\par\medskip
-\begin{tabular}{@{}L{0.08\textwidth}L{0.55\textwidth}L{0.29\textwidth}@{}}
+\begin{columns}[T]
+\begin{column}{0.60\textwidth}
+\evidence{alarm.png}{SLO page or alarm email}{Payment SLO breached, burn-rate alarm in ALARM.}
+\end{column}
+\begin{column}{0.36\textwidth}
+\howto{CloudWatch $\rightarrow$ Application Signals $\rightarrow$ Service Level Objectives; the alarm email}
+{Status and burn rate of the payment SLO}
+{The SLO is breached: customers are affected.}
+\end{column}
+\end{columns}
+\note{Presenter: Khoa. The investigation starts with the alert, not with a dashboard. The burn-rate alarm has fired and the email has arrived. On the SLO page, the payment SLO is breached and the error budget is burning fast. At this point we only know that customers are affected, not where or why.}
+\end{frame}
+
+% ---------------------------------------------------------------- step 2
+\begin{frame}
+\frametitle{Step 2: Locate the Failing Service}
+\stepstrip{2}
+\small
+\begin{columns}[T]
+\begin{column}{0.60\textwidth}
+\evidence{metrics.png}{Application Signals: payforadoption operations}{Faults and latency before and after error mode.}
+\end{column}
+\begin{column}{0.36\textwidth}
+\howto{Application Signals $\rightarrow$ Services $\rightarrow$ \texttt{payforadoption-api-go}}
+{Faults and latency per operation; Aurora \texttt{DatabaseConnections}}
+{Only \texttt{POST /api/completeadoption} degrades, while traffic is unchanged.}
+\end{column}
+\end{columns}
+\note{Presenter: Khoa. Application Signals lists services and their operations. One operation of the payment service shows a jump in faults and latency, and the Aurora connection count rises. Traffic did not change, so this is not a load problem. Metrics tell us where the problem is, but not which step of the request fails.}
+\end{frame}
+
+% ---------------------------------------------------------------- step 3
+\begin{frame}
+\frametitle{Step 3: Isolate the Failing Request}
+\stepstrip{3}
+\small
+\begin{columns}[T]
+\begin{column}{0.60\textwidth}
+\evidence{trace.png}{X-Ray trace of one failed payment}{petsite span, then the failing payforadoption span.}
+\end{column}
+\begin{column}{0.36\textwidth}
+\howto{CloudWatch $\rightarrow$ Traces, filtered on faults; open one trace}
+{The span timeline of one failed payment}
+{The \texttt{payforadoption} span fails. Copy its trace ID.}
+\end{column}
+\end{columns}
+\note{Presenter: Viet Anh. We open one failed payment. The timeline shows the petsite span and, inside it, the payforadoption span marked as a fault. The request crosses .NET on EKS and Go on ECS, yet it is a single trace because the trace context is propagated between the services. We copy the trace ID for the next step.}
+\end{frame}
+
+% ---------------------------------------------------------------- step 4
+\begin{frame}
+\frametitle{Step 4: Explain the Failure from Logs}
+\stepstrip{4}
+\small
+\begin{columns}[T]
+\begin{column}{0.60\textwidth}
+\evidence{logs.png}{Logs Insights: log lines of the same trace}{Rows with errorMode and degradation.}
+\end{column}
+\begin{column}{0.36\textwidth}
+\textbf{Open}\par{\footnotesize Logs Insights, log group of payforadoption}\par\medskip
+\textbf{Query}\par{\scriptsize\ttfamily fields @timestamp, level,\\ errorMode, degradation\\ | filter trace\_id = "<32 hex>"}\par\medskip
+\textbf{Result}\par{\footnotesize \texttt{errorMode} is On, and \texttt{degradation} names the failure path.}\par\smallskip
+{\scriptsize X-Ray shows \texttt{1-6745a1b2-0c3d\dots}; the log stores the same digits without \texttt{1-} and the dash.}
+\end{column}
+\end{columns}
+\note{Presenter: Nam. Logs Insights queries the log group of the payment service. Because the logs are structured, we filter on the trace ID field instead of searching text. X-Ray writes the ID with a version prefix and a dash; without them it is the same thirty-two hexadecimal digits that the log stores. The lines show that error mode is on and which degradation path the request took. Logs explain why the request failed, but not who enabled error mode.}
+\end{frame}
+
+% ---------------------------------------------------------------- step 5
+\begin{frame}
+\frametitle{Step 5: Identify the Change}
+\stepstrip{5}
+\small
+\begin{columns}[T]
+\begin{column}{0.60\textwidth}
+\evidence{cloudtrail.png}{CloudTrail event history: PutParameter}{Event name, parameter, user and time.}
+\end{column}
+\begin{column}{0.36\textwidth}
+\howto{CloudTrail $\rightarrow$ Event history, event name \texttt{PutParameter}}
+{Parameter name, user and time of the call}
+{\texttt{errormode1} was set to \texttt{true} shortly before the faults began.}
+\end{column}
+\end{columns}
+\note{Presenter: Nam. CloudTrail records every AWS API call. Filtering on PutParameter shows who changed errormode1 and when. The time matches the start of the faults in step two. This gives a hypothesis, that the change caused the incident, and a prediction we can test: reverting it should restore payments. CloudTrail events can appear about five minutes late.}
+\end{frame}
+
+% ---------------------------------------------------------------- step 6
+\begin{frame}
+\frametitle{Step 6: Recover and Verify}
+\stepstrip{6}
+\small
+\begin{columns}[T]
+\begin{column}{0.60\textwidth}
+\evidence{recovery.png}{Application Signals after the rollback}{Faults and latency back to the earlier level.}
+\end{column}
+\begin{column}{0.36\textwidth}
+\textbf{Run}\par{\scriptsize\ttfamily aws ssm put-parameter\\ --name /petstore/errormode1\\ --type String --overwrite\\ --value false}\par\medskip
+\textbf{Observe}\par{\footnotesize Faults, latency and SLO burn rate}\par\medskip
+\textbf{Result}\par{\footnotesize The metrics return to their earlier level, which confirms the cause.}
+\end{column}
+\end{columns}
+\note{Presenter: Viet Anh. We revert the parameter and watch the same graphs as in step two. Faults and latency return to their earlier level and the SLO stops burning, so the prediction holds. Held database connections are released within about forty-five seconds; memory leaked by the stress path stays until the ECS task is replaced, so we may force a new deployment.}
+\end{frame}
+
+% ---------------------------------------------------------------- summary
+\begin{frame}
+\frametitle{Summary: From Alert to Root Cause}
+\small
+\begin{tabular}{@{}L{0.23\textwidth}L{0.28\textwidth}L{0.41\textwidth}@{}}
 \toprule
-\textbf{Share} & \textbf{Behaviour} & \textbf{Golden signal}\\
+\textbf{Step} & \textbf{Signal} & \textbf{Finding}\\
 \midrule
-20\% & \textbf{Circuit breaker:} waits 0.5--0.7\,s, then fails & Errors, latency\\[4pt]
-20\% & \textbf{System stress:} CPU burst, leaks about 32\,MB of memory, then fails & Errors, saturation\\[4pt]
-30\% & \textbf{Database exhaustion:} holds 100 Aurora connections for up to 45\,s, then fails & Errors, saturation\\[4pt]
-30\% & \textbf{Slow path:} waits 1.0--1.8\,s, then succeeds & Latency\\
+Detect & SLO burn-rate alarm & Customers are affected\\[3pt]
+Locate & Application Signals metrics & The payment operation degrades\\[3pt]
+Isolate & X-Ray trace & The \texttt{payforadoption} span fails\\[3pt]
+Explain & Logs Insights & \texttt{errorMode} is On; the degradation path\\[3pt]
+Identify the change & CloudTrail & \texttt{PutParameter} on \texttt{errormode1}\\[3pt]
+Verify & Metrics after rollback & The service recovers\\
 \bottomrule
 \end{tabular}\par\bigskip
-\textbf{Expected from the code:} about 70\% of payments fail, the rest become slower.\par
-Traffic stays the same, so all four golden signals appear in one incident.
-\codesource{payforadoption-go, utils.go, lines 82--219}
-\note{These are the four branches in the code. Twenty percent of requests hit a fast failure, another twenty percent burn CPU and leak memory, thirty percent open one hundred real connections to Aurora and keep them for up to forty-five seconds, and the last thirty percent are slow but succeed. The percentages are code probabilities, not our measurements; our measured fault rate appears in the results. This one switch therefore produces errors, latency and saturation while the traffic generator keeps traffic constant. Because Aurora is shared, other services can be affected too, which shows blast radius on the trace map.}
-\end{frame}
-
-% ---------------------------------------------------------------- 5
-\begin{frame}
-\frametitle{Our Payment SLO}
-\small
-\begin{columns}[T]
-\begin{column}{0.50\textwidth}
-\textbf{SLI}\quad successful payments / valid payment requests\par\smallskip
-{\scriptsize Application Signals availability of \texttt{POST /api/completeadoption}}\par\medskip
-\textbf{SLO}\quad \SloGoal\% over a \SloWindow{} window\par\medskip
-\textbf{Error budget}\quad $100\% - \SloGoal\% = 1\%$ of requests\par\medskip
-\textbf{Alert}\quad burn-rate alarm $\rightarrow$ SNS email (a page)
-\end{column}
-\begin{column}{0.46\textwidth}
-\textbf{Expected burn rate in the incident}
-\[
-\text{burn rate} = \frac{\text{bad fraction}}{\text{budget fraction}} = \frac{0.70}{0.01} = 70
-\]
-A 1-hour budget is spent in about $60/70 \approx 0.9$ minutes.\par\medskip
-{\scriptsize Predicted from the code probabilities; the measured value is in the results.}
-\end{column}
-\end{columns}
-\theorysource{15--17}
-\note{Here we turn the theory of SLIs, SLOs and error budgets into a concrete configuration. The SLI is availability of the payment operation, measured by Application Signals. Our objective is ninety-nine percent over a short rolling window, chosen so that the effect is visible during a classroom demo; a production team would use a longer window. The error budget is one percent. If seventy percent of requests fail, the budget burns seventy times faster than allowed, which is clearly a fast burn and justifies paging a human. We configure the SLO and a burn-rate alarm in the console; no code change is needed.}
-\end{frame}
-
-% ---------------------------------------------------------------- 6
-\begin{frame}
-\frametitle{Incident Storyline}
-\small
-\centering
-\begin{tikzpicture}[>=Stealth]
-\node[phase=BKOrange,text width=3.4cm] (b) {
-  {\color{BKOrange}\textbf{0}} Normal operation\\[3pt]
-  {\color{BKOrange}\textbf{1}} Flip the switch\\[3pt]
-  \scriptsize\color{gray} A config change goes wrong};
-\node[phase=BKTemplate,right=0.45cm of b,text width=4.1cm] (i) {
-  {\color{BKTemplate}\textbf{2}} Alert: SLO burning\\[2pt]
-  {\color{BKTemplate}\textbf{3}} Metrics: where?\\[2pt]
-  {\color{BKTemplate}\textbf{4}} Trace: which step?\\[2pt]
-  {\color{BKTemplate}\textbf{5}} Logs: why?\\[2pt]
-  {\color{BKTemplate}\textbf{6}} CloudTrail: what changed?};
-\node[phase=green!50!black,right=0.55cm of i,text width=3.9cm] (f) {
-  {\color{green!40!black}\textbf{7}} Roll back the switch\\[3pt]
-  {\color{green!40!black}\textbf{8}} Verify the SLI recovers\\[3pt]
-  \scriptsize\color{gray} Prove the explanation};
-\node[phasehead=BKOrange,above=2pt of b] {BREAK IT};
-\node[phasehead=BKTemplate,above=2pt of i] {FIND IT};
-\node[phasehead=green!40!black,above=2pt of f] {FIX IT};
-\draw[->,very thick,gray] (b)--(i);
-\draw[->,very thick,gray] (i)--(f);
-\end{tikzpicture}\par\bigskip
-\raggedright
-\textbf{Roles:} Khoa breaks the system and reads metrics. Viet Anh is the on-call engineer. Nam reads logs and CloudTrail.
-\theorysource{19}
-\note{This is the plan for the live part, and it follows the checkout incident on page nineteen of the L16 lecture. First we show a healthy system and flip the switch, like a configuration change gone wrong. Then the on-call engineer investigates with only the observability tools: the alert says users are affected, metrics say where, the trace says which step, logs say why, and CloudTrail says what changed. Finally we roll back and check that the SLI recovers, which tests our explanation. The next slides are screenshots of each step from our rehearsal; during the talk we show the live console and use the screenshots as backup.}
-\end{frame}
-
-% ---------------------------------------------------------------- 7
-\begin{frame}
-\frametitle{Step 0 \textbullet{} Normal Operation}
-\small
-\begin{columns}[T]
-\begin{column}{0.59\textwidth}
-\evidence{baseline.png}{Application Signals: payforadoption healthy, SLO met}{Service overview with time range visible.}
-\end{column}
-\begin{column}{0.37\textwidth}
-\textbf{Payment operation, normal}\par\medskip
-Requests: \result[1.5cm]{\NormalRequests}\\[6pt]
-Faults: \result[1.4cm]{\NormalFaults}\,\%\\[6pt]
-p99 latency: \result[1.4cm]{\NormalLatency}\,ms\\[6pt]
-Aurora connections: \result[1.2cm]{\NormalDbConn}\\[6pt]
-SLO attainment: \result[1.2cm]{\NormalSlo}\,\%\par\medskip
-{\small This is the baseline we compare against.}
-\end{column}
-\end{columns}
-\note{Before breaking anything, we show what healthy looks like: the payment operation in Application Signals with low faults and normal latency, a low number of Aurora connections, and the SLO met. Remember these numbers, because the incident is a change from this baseline. Without a baseline, a metric value alone cannot tell us whether something is wrong.}
-\end{frame}
-
-% ---------------------------------------------------------------- 8
-\begin{frame}[fragile]
-\frametitle{Steps 1--2 \textbullet{} Break It, Then Get Paged}
-\small
-\begin{columns}[T]
-\begin{column}{0.47\textwidth}
-\textbf{1. Flip the switch}\quad {\scriptsize at \result[1.6cm]{\InjectTime} UTC}
-\begin{lstlisting}
-aws ssm put-parameter \
-  --name /petstore/errormode1 \
-  --type String --overwrite --value true
-\end{lstlisting}
-\medskip
-\textbf{2. Alarm email arrives}\quad {\scriptsize at \result[1.6cm]{\AlarmTime} UTC}\par\medskip
-\textbf{Detection delay:} \result[1.4cm]{\DetectionDelay}\,min\par\smallskip
-{\scriptsize One run of our setup, not an average MTTD.}
-\end{column}
-\begin{column}{0.49\textwidth}
-\evidence{alarm.png}{SLO burn-rate alarm email (SNS)}{Show alarm name, state change and timestamp.}
-\end{column}
-\end{columns}
-\note{Khoa flips the switch with one command and we note the time. Nobody looks at a dashboard yet. A few minutes later the burn-rate alarm fires and the email arrives: this is the page. The difference between the two timestamps is our detection delay for this one run. It includes metric aggregation and alarm evaluation periods, so it depends on how we configured the alarm. A shorter evaluation window detects faster but can be noisier.}
-\end{frame}
-
-% ---------------------------------------------------------------- 9
-\begin{frame}
-\frametitle{Step 3 \textbullet{} Metrics: Where Is It Broken?}
-\small
-\begin{columns}[T]
-\begin{column}{0.59\textwidth}
-\evidence{metrics.png}{Application Signals and RDS metrics during the incident}{Mark the moment the switch was flipped.}
-\end{column}
-\begin{column}{0.37\textwidth}
-\textbf{Golden signals}\par\medskip
-\textbf{Traffic:} about the same\\[5pt]
-\textbf{Errors:} faults \result[1.2cm]{\IncidentFaults}\,\%\\[5pt]
-\textbf{Latency:} p99 \result[1.2cm]{\IncidentLatency}\,ms\\[5pt]
-\textbf{Saturation:} Aurora connections \result[1.0cm]{\IncidentDbConn}\par\medskip
-\textbf{Answer:} payforadoption, operation \texttt{POST /api/completeadoption}.
-\end{column}
-\end{columns}
-\note{Khoa explains the metrics. Traffic did not change, so this is not a load spike. Faults and latency jumped on one operation of one service, which tells us where to look. The RDS DatabaseConnections metric for Aurora also spikes, which is saturation. Metrics are cheap to keep and quick to scan, but they only show the pattern. They do not tell us which step inside a request failed.}
-\end{frame}
-
-% ---------------------------------------------------------------- 10
-\begin{frame}
-\frametitle{Step 4 \textbullet{} Trace: Which Step Fails?}
-\small
-\begin{columns}[T]
-\begin{column}{0.59\textwidth}
-\evidence{trace.png}{X-Ray trace of one failed payment}{petsite-net span, then payforadoption span with the error.}
-\end{column}
-\begin{column}{0.37\textwidth}
-Trace ID:\\[2pt]\result[3.6cm]{\IncidentTraceId}\\[6pt]
-Total duration: \result[1.3cm]{\IncidentTraceMs}\,ms\\[6pt]
-Failing span:\\[2pt]\result[3.6cm]{\FailingSpan}\par\medskip
-{\small The request crosses .NET on EKS and Go on ECS, yet it is one trace: context propagation works.}
-\end{column}
-\end{columns}
-\note{Viet Anh opens one failed payment in X-Ray. The frontend span is the parent, and the payment service span is the child that carries the error. In the failure paths the request returns before the adoption transaction is written, so a slow database write is not the first suspect. Even though the two services use different languages and platforms, they share one trace ID because the trace context is propagated in the HTTP headers. We copy this trace ID for the next step.}
-\end{frame}
-
-% ---------------------------------------------------------------- 11
-\begin{frame}[fragile]
-\frametitle{Step 5 \textbullet{} Logs: Why Does It Fail?}
-\small
-\begin{columns}[T]
-\begin{column}{0.50\textwidth}
-\evidence{logs.png}{Logs Insights: log lines of the same trace}{Show errorMode and degradation fields.}
-\end{column}
-\begin{column}{0.46\textwidth}
-\textbf{One request}
-\begin{lstlisting}
-fields @timestamp, level, action,
-       errorMode, degradation
-| filter trace_id = "<32 hex digits>"
-| sort @timestamp asc
-\end{lstlisting}
-\textbf{The whole incident}
-\begin{lstlisting}
-filter ispresent(degradation)
-| stats count(*) by degradation
-\end{lstlisting}
-{\scriptsize X-Ray shows \texttt{1-6745a1b2-0c3d...}; the log stores \texttt{6745a1b20c3d...}: the same ID.}\par\smallskip
-Found: \result[3.0cm]{\DegradationSeen}
-\end{column}
-\end{columns}
-\note{Nam takes the trace ID and searches the payment service logs. The log lines are structured JSON, so we filter on a field instead of searching text. For this request we see errorMode On followed by the degradation type. The second query counts the degradation types for the whole incident window; the counts should roughly follow the twenty, twenty, thirty, thirty split from the code. Note the ID format: X-Ray adds a version prefix and a dash, but the thirty-two hexadecimal digits are the same trace ID. Logs tell us why the request failed, but not who turned the error mode on.}
-\end{frame}
-
-% ---------------------------------------------------------------- 12
-\begin{frame}
-\frametitle{Step 6 \textbullet{} CloudTrail: What Changed?}
-\small
-\begin{columns}[T]
-\begin{column}{0.55\textwidth}
-\evidence{cloudtrail.png}{CloudTrail event history: PutParameter}{Show event name, resource name, user and time.}
-\end{column}
-\begin{column}{0.41\textwidth}
-\textbf{Change event}\par\medskip
-Event: \texttt{PutParameter}\\[4pt]
-Resource: \texttt{/petstore/errormode1}\\[4pt]
-Who: \result[2.6cm]{\ChangeActor}\\[4pt]
-When: \result[2.0cm]{\ChangeEventTime}\,UTC\par\medskip
-\textbf{Hypothesis:} this change turned on the error mode.\par
-\textbf{Prediction:} setting it back to \texttt{false} restores payments.
-\end{column}
-\end{columns}
-\theorysource{19}
-\note{The last question is what changed. CloudTrail records every AWS API call, including the PutParameter call that set errormode1 to true, with the caller and the time. Its time matches the start of the faults in the metrics. Now we have a hypothesis and, importantly, a prediction we can test: if the change caused the incident, reverting it should bring the SLI back. As the lecture says, evidence narrows hypotheses but does not prove a cause by itself.}
-\end{frame}
-
-% ---------------------------------------------------------------- 13
-\begin{frame}
-\frametitle{The Evidence Chain}
-\small
-\begin{tabular}{@{}L{0.21\textwidth}L{0.24\textwidth}L{0.47\textwidth}@{}}
-\toprule
-\textbf{Question} & \textbf{Evidence} & \textbf{What it told us}\\
-\midrule
-Are users hurt? & SLO burn-rate alarm & Payments fail far faster than the budget allows.\\[5pt]
-Where? & Application Signals, RDS & One operation of payforadoption; Aurora saturated.\\[5pt]
-Which step? & X-Ray trace & The payment service span errors before writing data.\\[5pt]
-Why? & Logs Insights & \texttt{errorMode=On} and a degradation type.\\[5pt]
-What changed? & CloudTrail & \texttt{PutParameter} on \texttt{errormode1} at the start time.\\
-\bottomrule
-\end{tabular}\par\bigskip
-\centering\textbf{Each signal answers a different question; together they point to one cause.}
+Each signal answered one question; the trace ID and the timestamps connected them.
 \theorysource{7, 19}
-\note{This summarises the investigation before we fix anything. No single signal was enough. The alarm told us there was user impact but not where. Metrics showed where but not which step. The trace located the step but not the reason. Logs gave the reason but not the trigger. CloudTrail gave the trigger. This is why the lecture insists on correlating the three pillars, plus change events, through shared identifiers and time.}
-\end{frame}
-
-% ---------------------------------------------------------------- 14
-\begin{frame}[fragile]
-\frametitle{Steps 7--8 \textbullet{} Roll Back and Verify}
-\small
-\begin{columns}[T]
-\begin{column}{0.45\textwidth}
-\textbf{7. Roll back}\quad {\scriptsize at \result[1.6cm]{\RollbackTime} UTC}
-\begin{lstlisting}
-aws ssm put-parameter \
-  --name /petstore/errormode1 \
-  --type String --overwrite --value false
-\end{lstlisting}
-\medskip
-\textbf{8. Verify}\par\smallskip
-Faults back to \result[1.0cm]{\RecoveredFaults}\,\%\\[3pt]
-p99 back to \result[1.2cm]{\RecoveredLatency}\,ms\\[3pt]
-SLO burn stops; Aurora connections fall\\[3pt]
-Recovered after \result[1.2cm]{\RecoveryDelay}\,min
-\end{column}
-\begin{column}{0.51\textwidth}
-\evidence{recovery.png}{Metrics after the rollback}{Faults and latency return to the baseline.}
-\end{column}
-\end{columns}
-\note{Viet Anh reverts the switch. We wait for the next metric periods and check all three signals: faults and latency return to the baseline, new traces have no errors, and the logs no longer show errorMode On. The predicted recovery happened, which strengthens our explanation. Two details: held Aurora connections are released after up to forty-five seconds, and memory leaked by the stress path stays in the running task until it is replaced, so we may force a new ECS deployment. The alarm returns to OK, and the error budget stops burning but is not refilled; it recovers only as the window moves on.}
+\note{To summarise the walkthrough: the alarm showed impact, metrics showed the place, the trace showed the failing step, logs gave the reason and CloudTrail gave the trigger. The rollback confirmed the explanation. No single signal was enough on its own; the trace ID and the timestamps connected them.}
 \end{frame}

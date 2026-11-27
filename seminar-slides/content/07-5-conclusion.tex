@@ -1,26 +1,6 @@
-% Results and conclusion for the error-mode incident demo. See SOURCES.md for attribution.
+% Conclusion for the PetAdoptions demo. See SOURCES.md for attribution.
 
-\section{Results and Conclusion}
-\begin{frame}
-\frametitle{Demo Results}
-\small
-\begin{tabular}{@{}L{0.34\textwidth}L{0.17\textwidth}L{0.17\textwidth}L{0.17\textwidth}@{}}
-\toprule
-\textbf{Payment operation} & \textbf{Normal} & \textbf{Incident} & \textbf{Recovered}\\
-\midrule
-Requests & \result[1.5cm]{\NormalRequests} & \result[1.5cm]{\IncidentRequests} & \result[1.5cm]{\RecoveredRequests}\\[6pt]
-Faults (\%) & \result[1.5cm]{\NormalFaults} & \result[1.5cm]{\IncidentFaults} & \result[1.5cm]{\RecoveredFaults}\\[6pt]
-p99 latency (ms) & \result[1.5cm]{\NormalLatency} & \result[1.5cm]{\IncidentLatency} & \result[1.5cm]{\RecoveredLatency}\\[6pt]
-Peak Aurora connections & \result[1.5cm]{\NormalDbConn} & \result[1.5cm]{\IncidentDbConn} & \result[1.5cm]{\RecoveredDbConn}\\[6pt]
-SLO attainment (\%) & \result[1.5cm]{\NormalSlo} & \result[1.5cm]{\IncidentSlo} & \result[1.5cm]{\RecoveredSlo}\\
-\bottomrule
-\end{tabular}\par\medskip
-\textbf{Detection delay:} \result[1.4cm]{\DetectionDelay}\,min \qquad
-\textbf{Recovery after rollback:} \result[1.4cm]{\RecoveryDelay}\,min\par\smallskip
-{\scriptsize Server-side values from Application Signals and RDS for one run. Expected incident fault rate from the code: about 70\%.}
-\note{Khoa summarises the run. The incident column should show a fault rate near the seventy percent predicted by the code, a higher p99 latency and a spike in Aurora connections, while the recovered column returns close to normal. The two delays are from one run of our configuration. They depend mostly on metric periods and alarm settings, so they are not an average MTTD or MTTR for real incidents.}
-\end{frame}
-
+\section{Conclusion}
 \begin{frame}
 \frametitle{Costs and Limits}
 \small
@@ -47,7 +27,7 @@ Recorded: \result[1.5cm]{\RecordedCost}\ USD
 \end{column}
 \end{columns}
 \websource{AWS sample: cleanup guide}{https://aws-samples.github.io/one-observability-demo/operations/cleanup/}
-\note{Most of the cost comes from the running application, not from observability itself. We report the deployment cost for the whole period it existed, and we deleted the stacks right after recording. The limits matter: we chose the fault and knew the answer in advance, so the demo shows the method rather than how hard real debugging is. Timing values include delivery delays of the AWS services.}
+\note{Most of the cost comes from the running application, not from observability itself. We report the deployment cost for the whole period it existed, and we deleted the stacks right after recording. The limits matter: we chose the fault and knew the answer in advance, so the demo shows the method rather than how hard real debugging is. Alarms, metrics and CloudTrail events reach CloudWatch with a delay of minutes.}
 \end{frame}
 
 \begin{frame}
