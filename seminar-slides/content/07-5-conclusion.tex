@@ -1,0 +1,80 @@
+% Results and conclusion for the error-mode incident demo. See SOURCES.md for attribution.
+
+\section{Results and Conclusion}
+\begin{frame}
+\frametitle{Demo Results}
+\small
+\begin{tabular}{@{}L{0.34\textwidth}L{0.17\textwidth}L{0.17\textwidth}L{0.17\textwidth}@{}}
+\toprule
+\textbf{Payment operation} & \textbf{Normal} & \textbf{Incident} & \textbf{Recovered}\\
+\midrule
+Requests & \result[1.5cm]{\NormalRequests} & \result[1.5cm]{\IncidentRequests} & \result[1.5cm]{\RecoveredRequests}\\[6pt]
+Faults (\%) & \result[1.5cm]{\NormalFaults} & \result[1.5cm]{\IncidentFaults} & \result[1.5cm]{\RecoveredFaults}\\[6pt]
+p99 latency (ms) & \result[1.5cm]{\NormalLatency} & \result[1.5cm]{\IncidentLatency} & \result[1.5cm]{\RecoveredLatency}\\[6pt]
+Peak Aurora connections & \result[1.5cm]{\NormalDbConn} & \result[1.5cm]{\IncidentDbConn} & \result[1.5cm]{\RecoveredDbConn}\\[6pt]
+SLO attainment (\%) & \result[1.5cm]{\NormalSlo} & \result[1.5cm]{\IncidentSlo} & \result[1.5cm]{\RecoveredSlo}\\
+\bottomrule
+\end{tabular}\par\medskip
+\textbf{Detection delay:} \result[1.4cm]{\DetectionDelay}\,min \qquad
+\textbf{Recovery after rollback:} \result[1.4cm]{\RecoveryDelay}\,min\par\smallskip
+{\scriptsize Server-side values from Application Signals and RDS for one run. Expected incident fault rate from the code: about 70\%.}
+\note{Khoa summarises the run. The incident column should show a fault rate near the seventy percent predicted by the code, a higher p99 latency and a spike in Aurora connections, while the recovered column returns close to normal. The two delays are from one run of our configuration. They depend mostly on metric periods and alarm settings, so they are not an average MTTD or MTTR for real incidents.}
+\end{frame}
+
+\begin{frame}
+\frametitle{Costs and Limits}
+\small
+\begin{columns}[T]
+\begin{column}{0.47\textwidth}
+\textbf{What the experiment cost}\par\medskip
+\begin{itemize}
+\item EKS, ECS Fargate, Aurora, NAT and load balancers.
+\item Logs, metrics, traces and canary runs.
+\item Everything deleted after the demo.
+\end{itemize}
+\medskip
+Estimated: \result[1.5cm]{\EstimatedCost}\ USD\\[6pt]
+Recorded: \result[1.5cm]{\RecordedCost}\ USD
+\end{column}
+\begin{column}{0.49\textwidth}
+\textbf{What the demo shows, and what it does not}\par\medskip
+\begin{itemize}
+\item A configuration fault can be detected, located and rolled back with correlated evidence.
+\item The fault is injected on purpose; real incidents are messier.
+\item Metric, alarm and CloudTrail delivery take minutes.
+\item One run does not establish a production SLA.
+\end{itemize}
+\end{column}
+\end{columns}
+\websource{AWS sample: cleanup guide}{https://aws-samples.github.io/one-observability-demo/operations/cleanup/}
+\note{Most of the cost comes from the running application, not from observability itself. We report the deployment cost for the whole period it existed, and we deleted the stacks right after recording. The limits matter: we chose the fault and knew the answer in advance, so the demo shows the method rather than how hard real debugging is. Timing values include delivery delays of the AWS services.}
+\end{frame}
+
+\begin{frame}
+\frametitle{Key Takeaways}
+\small
+\begin{enumerate}
+\item \textbf{Alert on what users feel.} Failed payments burn the SLO budget; that is what pages a human.
+\item \textbf{Combine evidence.} Metrics say where, traces say which step, logs say why, CloudTrail says what changed.
+\item \textbf{Use open standards.} OpenTelemetry instruments the code; AWS stores and analyses the data.
+\item \textbf{Verify the fix.} Make a prediction, roll back, and watch the SLI recover.
+\end{enumerate}
+\bigskip
+\centering\textbf{Make the system explain itself, then check that the change helped.}
+\theorysource{19--20}
+\note{Four ideas to remember. Page on user impact, measured by an SLI, not on a raw resource metric. Use each signal for the question it answers best and connect them with trace IDs and time. Instrument with an open standard so the backend can change. And treat a fix as an experiment: predict the effect, apply it, and check the evidence.}
+\end{frame}
+
+\begin{frame}
+\frametitle{Q\&A}
+\small
+\centering
+\vspace{0.5cm}
+{\LARGE Thank you for your attention}\par\bigskip
+{\Large Questions \& Answers}\par\bigskip
+\textbf{Observability on AWS}\par\smallskip
+CloudWatch, X-Ray and OpenTelemetry\par\bigskip
+{\small \NameVietAnh{} \quad \NameKhoa{} \quad \NameNam{}}
+
+\note{Invite questions about the SLO and burn rate, how the trace ID links traces and logs, OpenTelemetry on AWS, and cost. The backup slides answer common questions about the demo.}
+\end{frame}

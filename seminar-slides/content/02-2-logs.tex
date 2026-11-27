@@ -1,0 +1,56 @@
+% Redesigned English seminar. See SOURCES.md for attribution.
+
+\begin{frame}
+\frametitle{Logs}
+\small
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.53\textwidth}
+\textbf{A log is a timestamped record of an event.}\par\bigskip
+It describes what happened, where it happened and the outcome.\par\bigskip
+\textbf{Useful for}\par\smallskip
+Detailed context, failures and unusual events.\par\bigskip
+{\color{BKTemplate}\textbf{What happened during this search?}}
+\end{column}
+\begin{column}{0.43\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=4.5cm,keepaspectratio]{images/part2/logs-concept.png}
+\end{column}
+\end{columns}
+\theorysource{7, 10}
+\note{After the aggregate view provided by metrics, introduce logs as records of individual events. The timestamp tells us when the event occurred; service and outcome fields explain its context. For a search request, a log might record that processing started, a downstream call failed or the result was returned. These are possible event types, not claims about the deployed log schema. Logs preserve details that aggregate metrics often omit. The image is a conceptual illustration generated with image_gen. Next, show how structured fields make records easier to query and correlate.}
+\end{frame}
+
+\begin{frame}[fragile]
+\frametitle{Structured Logs}
+\small
+\begin{columns}[T]
+\begin{column}{0.45\textwidth}
+\begin{itemize}
+\item Record the event and its outcome.
+\item Include service, version and correlation context.
+\item Use stable fields for queries.
+\item Set retention and access controls.
+\end{itemize}
+\medskip
+{\small Keep credentials and personal data out of logs.}
+\end{column}
+\begin{column}{0.52\textwidth}
+\textbf{Illustrative schema}\par\smallskip
+\begin{lstlisting}
+{
+  "timestamp": "14:03:08.142Z",
+  "severity": "INFO",
+  "service.name": "petsearch",
+  "service.version": "demo-build",
+  "event.name": "search.completed",
+  "trace_id": "<trace-id>",
+  "duration_ms": "<measured>",
+  "outcome": "success"
+}
+\end{lstlisting}
+{\scriptsize The deployed application's field names and format must be inspected.}
+\end{column}
+\end{columns}
+\theorysource{10}
+\note{This schema illustrates good event design. It is not presented as a literal capture from PetAdoptions. Java logs may be text with trace context rather than the JSON fields shown here. During rehearsal we must inspect the actual messages, log group and trace identifier format, then save a query that matches that deployment. Service version is useful when testing whether behaviour changed with a release.}
+\end{frame}

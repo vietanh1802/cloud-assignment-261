@@ -1,0 +1,48 @@
+% Redesigned English seminar. See SOURCES.md for attribution.
+
+\section{Reliability and Telemetry}
+\begin{frame}
+\frametitle{SLIs, SLOs and SLAs}
+\small
+\begin{tabular}{@{}L{0.12\textwidth}L{0.39\textwidth}L{0.40\textwidth}@{}}
+\toprule
+ & \textbf{Meaning} & \textbf{Illustrative search example}\\
+\midrule
+SLI & An indicator of observed service quality. & Good searches / valid searches.\\[8pt]
+SLO & A target and its measurement window. & 99\% are successful and finish within 2 s, over 5 min.\\[8pt]
+SLA & An agreement with users, including consequences. & A contractual commitment, if one exists.\\
+\bottomrule
+\end{tabular}\par
+\bigskip
+{\small The 2 s, 99\%, 5 min values are a teaching objective proposed by the group. They are not verified deployment settings.}
+\theorysource{15}
+\note{A good request must satisfy a clear definition. Our teaching example treats a search as good only if the returned result is correct, the request succeeds and its duration is below the chosen threshold. The objective includes a window. A classroom objective is not a customer contract. We must record the actual measurement point and denominator and distinguish client measurements from server-side Application Signals measurements.}
+\end{frame}
+
+\begin{frame}
+\frametitle{Error Budgets and Alerts}
+\small
+\begin{columns}[T]
+\begin{column}{0.46\textwidth}
+\textbf{Illustrative budget}\par\medskip
+For 1000 valid searches and a 99\% target:\\[8pt]
+\[
+(1-0.99)\times1000=10
+\]
+Ten bad searches use the full request budget.\\[8pt]
+{\small Burn rate describes how quickly the budget is spent relative to its allowance.}
+\end{column}
+\begin{column}{0.50\textwidth}
+\textbf{Choose the response}\par\medskip
+\begin{itemize}
+\item \textbf{Page:} urgent user impact needs action.
+\item \textbf{Ticket:} work is needed later.
+\item \textbf{Dashboard:} supports investigation.
+\end{itemize}
+\medskip
+{\small An alarm needs an owner and a useful first action. A latency alarm is not automatically an SLO-burn alarm.}
+\end{column}
+\end{columns}
+\theorysource{16--17}
+\note{This is a request-based budget example. A period-based SLO has a different denominator, so we should not mix those calculations. Error budgets turn a target into an operational decision. A dashboard threshold, an SLO attainment calculation and a burn-rate alarm are related but distinct. For the demo, we will report whichever detection mechanism is actually configured, without relabeling a simple latency graph as an SLO breach.}
+\end{frame}

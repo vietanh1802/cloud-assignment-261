@@ -122,7 +122,7 @@ CloudWatch: queue depth, errors, throttling, latency
 
 ## Repository layout
 
-This repository holds **source code only** (application code, AWS CDK infrastructure, tests and demo scripts). Slides, presentation scripts, screenshots and measurement results are kept outside GitHub.
+This repository holds the source code (application code, AWS CDK infrastructure, tests and demo scripts) and the seminar slides with their demo runbook. Other documents, drafts and raw measurement files are kept outside GitHub.
 
 ```
 project/        Mini-project: course registration system
@@ -135,5 +135,6 @@ project/        Mini-project: course registration system
 seminar/        Seminar: observability demos
   logs/         Structured logs, Logs Insights, metric filter + alarm, local Jaeger
   alarms/       Metrics, dashboard, SLO-based alarm + SNS email, TTD/TTR measurement
+seminar-slides/ Seminar slides (LaTeX Beamer), PetAdoptions demo runbook, fill-in checklist, speaker notes
 .github/        CI workflows
 ```

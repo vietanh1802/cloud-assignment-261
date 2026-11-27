@@ -1,0 +1,39 @@
+% Redesigned English seminar. See SOURCES.md for attribution.
+
+\begin{frame}
+\frametitle{Theory References}
+\small
+\small
+\textbf{Primary theory foundation}\par\smallskip
+David Eyers. \textit{Cloud Observability}. COSC349, Lecture 16, 2026.\par
+Provided locally as \texttt{L16-observability.pdf}.\par\smallskip
+Definitions, golden signals, telemetry, SLIs/SLOs, budgets and incident reasoning adapted and redrawn by Team S3curity.\par\medskip
+\textbf{License: Creative Commons BY-NC-SA 4.0}\par
+\url{https://creativecommons.org/licenses/by-nc-sa/4.0/}\par\medskip
+\textbf{Additional theory references}\par\smallskip
+Google SRE: Monitoring Distributed Systems\par
+\url{https://sre.google/sre-book/monitoring-distributed-systems/}\par\smallskip
+OpenTelemetry: Collector\par
+\url{https://opentelemetry.io/docs/collector/}
+
+\note{The theory is adapted from David Eyers's lecture supplied by the user. The original PDF links to Creative Commons Attribution NonCommercial ShareAlike 4.0. We credit the author, name the source, identify the adaptation and retain that license for the adapted teaching material. HCMUT background artwork and third-party repository code retain their respective rights. See SOURCES.md for the slide-by-slide mapping and pinned implementation references.}
+\end{frame}
+
+\begin{frame}
+\frametitle{Implementation References}
+\small
+\small
+\textbf{AWS Samples: One Observability Demo}\par
+\url{https://github.com/aws-samples/one-observability-demo}\par\smallskip
+Inspected revision: \texttt{0ec6e5f} (24 November 2026).\par\medskip
+\textbf{Architecture and instrumentation}\par
+\url{https://aws-samples.github.io/one-observability-demo/architecture/observability/}\par\medskip
+\textbf{Implementation inspected}\par
+\texttt{payforadoption-go}: \texttt{repository.go} (error-mode switch), \texttt{utils.go} (degradation paths), \texttt{tracing\_logger.go} (trace ID in logs).\par
+\texttt{traffic-generator-node/index.js}: simulated user journeys.\par
+{\scriptsize Full revision-pinned URLs are recorded in \texttt{SOURCES.md}.}\par\medskip
+\textbf{CloudWatch SLO concepts}\par
+\url{https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-ServiceLevelObjectives.html}
+
+\note{The code and the deployed environment must be distinguished. The listed source revision was inspected during authoring, but the group's deployed revision is still an intentionally empty result field. The fault switch, the degradation paths and the trace-aware logger come from the upstream Go payment service; the SLO and alarm are configured by the group in the console.}
+\end{frame}

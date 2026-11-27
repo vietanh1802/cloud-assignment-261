@@ -1,0 +1,16 @@
+# The root .gitignore blocks *.tex and *.pdf. Slide sources, images and the preview PDF belong in git here.
+!*.tex
+!*.pdf
+
+# Build output (build.ps1 writes to build-redesign/)
+build-redesign/
+build/
+*.aux
+*.log
+*.nav
+*.out
+*.snm
+*.toc
+*.vrb
+seminar-preview-*.pdf
+seminar-slides.zip

@@ -1,0 +1,47 @@
+% Error-mode incident demo. Fill only from the group's own run. Empty values render as orange lines.
+% Escape LaTeX special characters (%, _, &). Units are already printed on the slides.
+
+% --- SLO configuration (proposed values; change them if the console settings differ) ---
+\newcommand{\SloGoal}{99}
+\newcommand{\SloWindow}{1-hour rolling}
+
+% --- Phase measurements: service payforadoption, operation POST /api/completeadoption ---
+% Requests = count in the phase window; Faults = %; Latency = p99 ms; DbConn = peak Aurora DatabaseConnections; Slo = attainment %
+\newcommand{\NormalRequests}{}
+\newcommand{\NormalFaults}{}
+\newcommand{\NormalLatency}{}
+\newcommand{\NormalDbConn}{}
+\newcommand{\NormalSlo}{}
+\newcommand{\IncidentRequests}{}
+\newcommand{\IncidentFaults}{}
+\newcommand{\IncidentLatency}{}
+\newcommand{\IncidentDbConn}{}
+\newcommand{\IncidentSlo}{}
+\newcommand{\RecoveredRequests}{}
+\newcommand{\RecoveredFaults}{}
+\newcommand{\RecoveredLatency}{}
+\newcommand{\RecoveredDbConn}{}
+\newcommand{\RecoveredSlo}{}
+
+% --- Timeline (UTC, hh:mm:ss) and derived delays (m:ss) ---
+\newcommand{\InjectTime}{}
+\newcommand{\AlarmTime}{}
+\newcommand{\DetectionDelay}{}
+\newcommand{\RollbackTime}{}
+\newcommand{\RecoveredTime}{}
+\newcommand{\RecoveryDelay}{}
+
+% --- One failed request, followed through trace and logs ---
+\newcommand{\IncidentTraceId}{}
+\newcommand{\IncidentTraceMs}{}
+\newcommand{\FailingSpan}{}
+\newcommand{\LogTraceId}{}
+\newcommand{\DegradationSeen}{}
+
+% --- CloudTrail change event ---
+\newcommand{\ChangeEventTime}{}
+\newcommand{\ChangeActor}{}
+
+% --- Cost (USD) ---
+\newcommand{\EstimatedCost}{}
+\newcommand{\RecordedCost}{}

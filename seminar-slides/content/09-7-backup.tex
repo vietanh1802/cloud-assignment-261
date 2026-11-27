@@ -1,0 +1,33 @@
+% Backup slides for the error-mode incident demo. See SOURCES.md for attribution.
+
+\begin{frame}
+\frametitle{Measurement Definitions}
+\small
+\begin{tabular}{@{}L{0.27\textwidth}L{0.65\textwidth}@{}}
+\toprule
+\textbf{Quantity} & \textbf{Definition for this experiment}\\
+\midrule
+Detection delay & Alarm email received minus switch flipped to \texttt{true}.\\[6pt]
+Recovery after rollback & Fault rate back at baseline minus switch flipped to \texttt{false}.\\[6pt]
+Fault rate & Faults / requests of \texttt{POST /api/completeadoption}, Application Signals.\\[6pt]
+p99 latency & Application Signals p99 of the same operation in the phase window.\\[6pt]
+Aurora connections & Peak of the RDS \texttt{DatabaseConnections} metric in the phase window.\\
+\bottomrule
+\end{tabular}\par\medskip
+{\small All times in UTC. Values come from one run.}
+\note{These definitions fix what each number on the results slide means. The switch times come from our command log and CloudTrail. The alarm time is the email receipt time. A dashboard observation, an alarm state change and an email are three different moments; we use the email because that is when a human is paged.}
+\end{frame}
+
+\begin{frame}
+\frametitle{Questions We Expect}
+\small
+\begin{itemize}
+\item \textbf{Is the fault fake?} The trigger is deliberate; the failures, latency and held database connections are real effects on real AWS resources.
+\item \textbf{Why do some payments still succeed?} 30\% of requests take the slow but successful path.
+\item \textbf{Why did another service slow down?} petlistadoptions shares the same Aurora cluster, so held connections spread the impact.
+\item \textbf{Why do the trace IDs look different?} X-Ray adds a \texttt{1-} prefix and a dash; the 32 hexadecimal digits are identical.
+\item \textbf{Why is memory still high after the rollback?} Leaked memory stays until the ECS task is replaced.
+\item \textbf{What if a trace is missing?} Check sampling, context propagation and the agent's export health.
+\end{itemize}
+\note{Use these answers only when asked. The most common objection is that the fault is artificial. The trigger is artificial, but the evidence is produced by the real platform, which is exactly what we want to demonstrate. The shared Aurora cluster also gives a natural example of blast radius on the trace map.}
+\end{frame}

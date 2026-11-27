@@ -1,0 +1,59 @@
+% Redesigned English seminar. See SOURCES.md for attribution.
+
+\begin{frame}
+\frametitle{Traces and Spans}
+\small
+\textbf{A trace follows one request across services.}\par\smallskip
+A \textbf{span} records one operation, its timing and context.\par\medskip
+\centering
+\includegraphics[width=\linewidth,height=2.8cm,keepaspectratio]{images/part2/trace-waterfall.pdf}\par\medskip
+\raggedright
+\textbf{Useful for:} following execution and locating delays.\par\smallskip
+Nested spans overlap; do not add their durations to obtain the total.\par\smallskip
+{\scriptsize Illustrative timing, not a PetAdoptions measurement.}
+\theorysource{11}
+\note{A trace is assembled from spans and their relationships. The waterfall helps us distinguish time in the application from time in a downstream request. Parent durations include child work, so summing every bar double-counts time. Span names are labels chosen by instrumentation. We still need to check boundaries, attributes and child spans before blaming a named dependency.}
+\end{frame}
+
+\begin{frame}
+\frametitle{Trace Context}
+\small
+\centering
+\begin{tikzpicture}[node distance=0.7cm,>=Stealth]
+\node[stage,text width=2.6cm] (a) {Web frontend\\span A};
+\node[stage,text width=2.6cm,right=of a] (b) {Search service\\span B};
+\node[stage,text width=2.6cm,right=of b] (c) {Database call\\span C};
+\draw[->,thick] (a)--node[above,font=\tiny]{T01 / A}(b);
+\draw[->,thick] (b)--node[above,font=\tiny]{T01 / B}(c);
+\end{tikzpicture}\par\bigskip
+\textbf{Trace T01 stays the same; each operation has a new span ID.}\par\medskip
+\begin{itemize}
+\item Carry context across process and network boundaries.
+\item Include trace context in related logs when supported.
+\item A sampled trace is one request, not the complete traffic population.
+\end{itemize}
+\theorysource{12, 18}
+\note{The arrow labels show trace ID / parent span ID. T01, A, B and C are simplified teaching identifiers, not real wire-header values. Context propagation allows separate services to contribute to a shared trace. W3C traceparent is a common HTTP format, and AWS also has its own trace-header format. Backends may display identifiers differently, so record both the backend trace ID and the log representation during rehearsal. A missing trace can result from sampling or a broken exporter as well as from a request not reaching a service.}
+\end{frame}
+
+\section{OpenTelemetry}
+\begin{frame}
+\frametitle{OpenTelemetry Pipeline}
+\small
+\centering
+\begin{tikzpicture}[node distance=0.8cm,>=Stealth]
+\node[stage,text width=2.6cm] (a) {Application\\instrumentation};
+\node[stage,text width=3.5cm,right=of a] (b) {Collector / agent\\receive and process\\export};
+\node[stage,text width=2.7cm,right=of b] (c) {Storage and\\analysis backends};
+\draw[->,thick] (a)--node[above,font=\scriptsize]{OTLP}(b);
+\draw[->,thick] (b)--(c);
+\end{tikzpicture}\par\bigskip
+\begin{itemize}
+\item OpenTelemetry provides APIs, SDKs and telemetry conventions.
+\item A collector can batch, filter, enrich and redact data.
+\item Backend changes depend on exporter support and configuration.
+\end{itemize}
+{\small Conceptual pipeline. Actual PetAdoptions services use different agents and log routes.}
+\theorysource{13}\websource{OpenTelemetry Collector}{https://opentelemetry.io/docs/collector/}
+\note{OpenTelemetry provides a common way to instrument applications. OTLP is a protocol used for transporting telemetry. A collector is a processing component, while a backend stores and queries the data. A collector is not required for every supported export path. The AWS distribution is ADOT. We will show the repository's actual service-specific path instead of claiming every signal uses one universal pipeline or that every backend is interchangeable without effort.}
+\end{frame}
