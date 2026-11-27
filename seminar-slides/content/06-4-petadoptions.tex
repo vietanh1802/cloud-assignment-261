@@ -95,9 +95,9 @@ About 70\% of payments fail. The shares are probabilities in the code, not measu
 \evidence{alarm.png}{SLO page or alarm email}{Payment SLO breached, burn-rate alarm in ALARM.}
 \end{column}
 \begin{column}{0.36\textwidth}
-\howto{CloudWatch $\rightarrow$ Application Signals $\rightarrow$ Service Level Objectives; the alarm email}
-{Status and burn rate of the payment SLO}
-{The SLO is breached: customers are affected.}
+\howto{CloudWatch $\rightarrow$ Alarms $\rightarrow$ \texttt{payment-slo-burn-rate}}
+{Burn rate of the payment SLO against the threshold}
+{The alarm is in ALARM: the error budget burns fast, so customers are affected.}
 \end{column}
 \end{columns}
 \note{Presenter: Khoa. The investigation starts with the alert, not with a dashboard. The burn-rate alarm has fired and the email has arrived. On the SLO page, the payment SLO is breached and the error budget is burning fast. At this point we only know that customers are affected, not where or why.}
@@ -152,7 +152,7 @@ About 70\% of payments fail. The shares are probabilities in the code, not measu
 \textbf{Open}\par{\footnotesize Logs Insights, log group of payforadoption}\par\medskip
 \textbf{Query}\par{\scriptsize\ttfamily fields @timestamp, level,\\ errorMode, degradation\\ | filter trace\_id = "<32 hex>"}\par\medskip
 \textbf{Result}\par{\footnotesize \texttt{errorMode} is On, and \texttt{degradation} names the failure path.}\par\smallskip
-{\scriptsize X-Ray shows \texttt{1-6745a1b2-0c3d\dots}; the log stores the same digits without \texttt{1-} and the dash.}
+{\scriptsize X-Ray shows \texttt{1-de96ff43-a311\dots}; the log stores \texttt{de96ff43a311\dots}, the same ID without \texttt{1-} and the dash.}
 \end{column}
 \end{columns}
 \note{Presenter: Nam. Logs Insights queries the log group of the payment service. Because the logs are structured, we filter on the trace ID field instead of searching text. X-Ray writes the ID with a version prefix and a dash; without them it is the same thirty-two hexadecimal digits that the log stores. The lines show that error mode is on and which degradation path the request took. Logs explain why the request failed, but not who enabled error mode.}
