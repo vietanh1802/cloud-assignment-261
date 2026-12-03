@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 import requests
 
-from helpers import courses, headers_of, lab_reset, lab_state, register_by_key
+from helpers import courses, headers_of, lab_reset, lab_state, new_course, register_by_key, send_to_dlq
 
 
 def test_student_cannot_use_lab(base_url, student):
@@ -79,3 +79,15 @@ def test_compare_shows_all_three_stages(base_url):
         state = lab_state(base_url, stage)
         assert row == {k: v for k, v in state.items() if k != "courses"}
     assert (rows["stage2"]["registered"], rows["stage2"]["overbooking"]) == (50, 0)
+
+
+def test_reset_stage3_removes_added_courses_and_failed_requests(base_url):
+    added = new_course(base_url)
+    send_to_dlq(base_url, "S" + uuid.uuid4().hex[:8], "C01")
+    assert lab_state(base_url, "stage3")["failed"] >= 1
+
+    lab_reset(base_url, "stage3")
+    s = lab_state(base_url, "stage3")
+    assert [c["courseId"] for c in s["courses"]] == [f"C{i:02d}" for i in range(1, 21)]
+    assert added not in courses(base_url)
+    assert (s["registered"], s["rejected"], s["failed"], s["queue"]) == (0, 0, 0, 0)

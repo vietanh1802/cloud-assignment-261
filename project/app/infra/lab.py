@@ -16,7 +16,8 @@ class LabStack(StageStack):
         for st in stages.values():
             for t in st.tables.values():
                 t.grant_read_write_data(lab)
+        s3.queue.grant_purge(lab)
+        s3.dlq.grant_consume_messages(lab)
         for q in (s3.queue, s3.dlq):
-            q.grant_purge(lab)
             q.grant(lab, "sqs:GetQueueAttributes")
         self.outputs()

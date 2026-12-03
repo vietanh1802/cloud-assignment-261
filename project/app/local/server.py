@@ -72,11 +72,11 @@ def create_resources():
     queue = sqs.create_queue(QueueName="stage3-register", Attributes={
         "VisibilityTimeout": "180",
         "RedrivePolicy": json.dumps({"deadLetterTargetArn": dlq_arn, "maxReceiveCount": "5"})})["QueueUrl"]
-    envs["stage3"].update(REQUESTS_TABLE=table("stage3-requests", "requestId"), QUEUE_URL=queue,
+    envs["stage3"].update(REQUESTS_TABLE=table("stage3-requests", "requestId"), QUEUE_URL=queue, DLQ_URL=dlq,
                           CONFIG_TABLE=table("stage3-config", "key"))
     # Demo Lab đọc bảng của cả ba stage: STAGE1_COURSES_TABLE, ..., STAGE3_QUEUE_URL
     envs["lab"] = {f"{s.upper()}_{k}": v for s, e in envs.items() for k, v in e.items()}
-    envs["lab"].update(STAGE3_DLQ_URL=dlq, LAB_TABLE=envs["stage3"]["CONFIG_TABLE"])
+    envs["lab"]["LAB_TABLE"] = envs["stage3"]["CONFIG_TABLE"]
     for env in envs.values():
         env["TEST_KEY"] = os.environ.get("TEST_KEY", "local")
     return envs

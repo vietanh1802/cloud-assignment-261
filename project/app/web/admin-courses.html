@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quản lý lớp</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body class="bg-gray-50 text-gray-800">
+  <main class="max-w-4xl mx-auto p-4" x-data="manage()">
+    <h1 class="text-lg font-semibold mb-3">Quản lý lớp</h1>
+    <p class="text-sm text-red-600 mb-2" data-testid="courses-error" x-show="error" x-text="error"></p>
+    <p class="text-sm text-gray-600 mb-2" data-testid="courses-message" x-show="message" x-text="message"></p>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm bg-white border">
+        <thead class="text-left bg-gray-100">
+          <tr>
+            <th class="p-2">Lớp</th>
+            <th class="p-2 hidden sm:table-cell">Giảng viên</th>
+            <th class="p-2 text-right">Đã ĐK</th>
+            <th class="p-2">Sĩ số</th>
+            <th class="p-2"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="c in courses" :key="c.courseId">
+            <tr class="border-t" data-testid="admin-course-row">
+              <td class="p-2"><span class="text-gray-500" x-text="c.courseId"></span> <span x-text="c.name"></span></td>
+              <td class="p-2 hidden sm:table-cell" x-text="c.instructor"></td>
+              <td class="p-2 text-right" :data-testid="'enrolled-' + c.courseId" x-text="c.enrolled"></td>
+              <td class="p-2 whitespace-nowrap">
+                <input type="number" min="1" class="border rounded px-1 w-16" :data-testid="'capacity-' + c.courseId"
+                       x-model.number="c.capacity">
+                <button class="px-2 border rounded" :data-testid="'save-' + c.courseId" @click="save(c)">Lưu</button>
+              </td>
+              <td class="p-2 text-right">
+                <button class="underline text-gray-600" :data-testid="'students-' + c.courseId" @click="show(c)">Sinh viên</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid sm:grid-cols-2 gap-4 mt-4">
+      <form class="bg-white border p-4 text-sm grid gap-2" @submit.prevent="add()">
+        <h2 class="font-semibold">Thêm lớp</h2>
+        <input class="border rounded px-2 py-1" placeholder="Mã lớp" data-testid="add-id" x-model="form.courseId" required>
+        <input class="border rounded px-2 py-1" placeholder="Tên môn" data-testid="add-name" x-model="form.name" required>
+        <input class="border rounded px-2 py-1" placeholder="Giảng viên" data-testid="add-instructor" x-model="form.instructor">
+        <input class="border rounded px-2 py-1" placeholder="Lịch học" data-testid="add-schedule" x-model="form.schedule">
+        <input type="number" min="1" class="border rounded px-2 py-1" placeholder="Sĩ số" data-testid="add-capacity"
+               x-model.number="form.capacity" required>
+        <button class="px-3 py-1 border rounded bg-gray-800 text-white" data-testid="add-submit">Thêm</button>
+      </form>
+
+      <div class="bg-white border p-4 text-sm" x-show="list">
+        <div class="flex items-center mb-2">
+          <h2 class="font-semibold mr-auto" data-testid="students-title" x-text="list && 'Sinh viên lớp ' + list.courseId"></h2>
+          <button class="px-3 py-1 border rounded" data-testid="export-csv" @click="exportCsv()">Xuất CSV</button>
+        </div>
+        <table class="w-full">
+          <template x-for="(s, i) in list ? list.students : []" :key="s.studentId">
+            <tr class="border-t" data-testid="student-row"><td class="py-1 w-10" x-text="i + 1"></td><td x-text="s.studentId"></td></tr>
+          </template>
+        </table>
+        <p class="text-gray-500" x-show="list && !list.students.length">Chưa có sinh viên.</p>
+      </div>
+    </div>
+  </main>
+  <script>
+    function manage() {
+      return {
+        courses: [], list: null, error: '', message: '',
+        form: { courseId: '', name: '', instructor: '', schedule: '', capacity: 50 },
+        async init() { await this.load(); },
+        async load() {
+          try { this.courses = (await api('GET', '/admin/courses')).courses; } catch (e) { this.error = 'Không tải được danh sách lớp'; }
+        },
+        done(msg) { this.message = msg; this.error = ''; },
+        fail(e, msg) { this.message = ''; this.error = (e.data && e.data.message) || msg; },
+        async save(c) {
+          try {
+            await api('PATCH', '/admin/courses', { courseId: c.courseId, capacity: c.capacity });
+            this.done(`Đã lưu sĩ số ${c.courseId}: ${c.capacity}`);
+          } catch (e) { this.fail(e, 'Không lưu được sĩ số'); }
+        },
+        async add() {
+          try {
+            await api('POST', '/admin/courses', this.form);
+            this.done('Đã thêm lớp ' + this.form.courseId);
+            this.form = { courseId: '', name: '', instructor: '', schedule: '', capacity: 50 };
+            await this.load();
+          } catch (e) { this.fail(e, 'Không thêm được lớp'); }
+        },
+        async show(c) {
+          try { this.list = await api('GET', `/admin/courses/${c.courseId}/students`); } catch (e) { this.fail(e, 'Không tải được danh sách sinh viên'); }
+        },
+        async exportCsv() {
+          const res = await fetch(`${API_URL}/admin/courses/${this.list.courseId}/students?format=csv`,
+                                  { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } });
+          if (!res.ok) return this.fail({}, 'Không xuất được CSV');
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(await res.blob());
+          a.download = this.list.courseId + '.csv';
+          a.click();
+          URL.revokeObjectURL(a.href);
+        },
+      };
+    }
+  </script>
+</body>
+</html>

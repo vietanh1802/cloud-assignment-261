@@ -76,6 +76,10 @@ Mật khẩu đặt trong [`infra/auth.py`](app/infra/auth.py).
 
 Admin mở hoặc đóng đợt ở trang **Đợt đăng ký** (`GET·PUT /admin/round`, lưu trong bảng `Config` của Stage 3). Mới deploy chưa có bản ghi thì đợt coi như **đang mở**, để demo và test chạy ngay. Receiver của route sinh viên đọc cờ và cache 5 giây ([`common/round.py`](app/services/common/round.py)), nên đóng đợt có hiệu lực chậm tối đa 5 giây; đợt đóng thì `POST /register` trả `409 ROUND_CLOSED`. Worker không kiểm cờ. Route kiểm thử không kiểm cờ, để k6 và mô phỏng chạy được bất kể đợt thật đang mở hay đóng. Mọi route `/admin/*` trả 403 nếu token không thuộc group `admin`.
 
+## Yêu cầu lỗi
+
+Message worker xử lý thất bại 5 lần bị SQS chuyển sang DLQ `project-stage3-dlq`. Trang **Yêu cầu lỗi** (`GET /admin/failed`) liệt kê các message đó; nút **Xử lý lại** (`POST /admin/failed/redrive`) nhận từng message trong DLQ, gửi lại vào hàng đợi chính rồi xoá khỏi DLQ ([`stage3/admin_failed.py`](app/services/stage3/admin_failed.py)). Không dùng `StartMessageMoveTask` vì moto chưa hỗ trợ, cách nhận → gửi → xoá chạy giống nhau ở máy và trên AWS. Worker idempotent theo `requestId`, nên xử lý lại không tạo đăng ký trùng. Để thử, `POST /test/stage3/failed {requestId, studentId, courseId}` (cần `x-test-key`) tạo yêu cầu lỗi có chủ đích: ghi Request rồi gửi thẳng vào DLQ.
+
 ## Route kiểm thử
 
 `POST /test/<stage>/register {requestId, studentId, courseId}` với `<stage>` là `stage1`, `stage2`, `stage3`: cho k6 và mô phỏng gửi `studentId` tuỳ ý mà không cần đăng nhập. Phải có header `x-test-key` đúng mã bí mật (sinh khi deploy, lưu trong Secrets Manager; lệnh lấy mã là output `TestKeyCommand` của ProjectAuth). Kèm `GET /test/<stage>/courses` và `GET /test/stage3/status/{requestId}`. Stage 3 dùng cùng hàm `accept()` với route sinh viên.

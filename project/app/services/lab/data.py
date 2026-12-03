@@ -88,8 +88,11 @@ def reset(stage):
                requests=env(stage, "REQUESTS_TABLE"))
     ddb.delete_item(TableName=LAB, Key={"key": {"S": f"lab-{stage}"}})
     if stage == "stage3":
-        for url in (env(stage, "QUEUE_URL"), env(stage, "DLQ_URL")):
-            try:
-                sqs.purge_queue(QueueUrl=url)
-            except ClientError:
-                pass  # SQS chỉ cho purge 1 lần mỗi 60 s; message cũ không có Request nên worker bỏ qua
+        try:
+            sqs.purge_queue(QueueUrl=env(stage, "QUEUE_URL"))
+        except ClientError:
+            pass  # SQS chỉ cho purge 1 lần mỗi 60 s; message cũ không còn Request nên worker bỏ qua
+        dlq = env(stage, "DLQ_URL")  # xoá từng message để Failed về 0 kể cả khi vừa purge
+        while msgs := sqs.receive_message(QueueUrl=dlq, MaxNumberOfMessages=10).get("Messages"):
+            sqs.delete_message_batch(QueueUrl=dlq, Entries=[
+                {"Id": str(i), "ReceiptHandle": m["ReceiptHandle"]} for i, m in enumerate(msgs)])
