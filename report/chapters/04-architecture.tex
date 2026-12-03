@@ -1,0 +1,27 @@
+\section{Architecture}
+\label{sec:architecture}
+
+\guide{Khoảng 2 trang. Kiến trúc của thiết kế chính (Stage 3) và hệ thống xung quanh. Đi theo Figure~\ref{fig:architecture} từ trái qua phải.}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/01-architecture.pdf}
+\caption{Architecture of the main design (Stage 3).}
+\label{fig:architecture}
+\end{figure}
+
+\subsection{Request path}
+\guide{Trình duyệt → CloudFront + S3 (web tĩnh) → Cognito Hosted UI (id token) → API Gateway HTTP API (JWT authorizer) → Lambda receiver ghi Request(processing), đẩy vào SQS, trả 202 → Lambda worker (tối đa N đồng thời) chạy transaction → DynamoDB. Message lỗi 5 lần sang DLQ. Client poll \texttt{GET /status/\{requestId\}}.}
+\todo{viết}
+
+\subsection{Data model}
+\guide{Bảng 4 bảng DynamoDB: Courses(courseId, name, instructor, schedule, capacity, enrolled), Registrations(studentId, courseId, requestId, createdAt), Requests(requestId, studentId, courseId, status, TTL), Config(key="round", status, openedAt). Nguồn: spec \#121, \texttt{project/app/infra/stages.py}.}
+\todo{bảng}
+
+\subsection{API}
+\guide{Bảng route ngắn theo nhóm: sinh viên, admin (group \texttt{admin}), Demo Lab, kiểm thử (\texttt{/test/stageN/register}, mã bí mật). Nguồn: \texttt{project/README.md}, \texttt{project/app/infra/routes.py}.}
+\todo{bảng}
+
+\subsection{Three stages in one deployment}
+\guide{Stage 1, 2 là hai thiết kế đối chứng, có bảng riêng (provisioned 25 WCU như lúc đo), chỉ đi qua route kiểm thử, không lẫn dữ liệu vào trang thật. Stage 3 dùng on-demand.}
+\todo{viết}

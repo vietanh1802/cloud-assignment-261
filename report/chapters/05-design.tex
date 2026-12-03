@@ -1,0 +1,55 @@
+\section{Design}
+\label{sec:design}
+
+\guide{Chương chính, khoảng 4--5 trang. Ba vấn đề, mỗi vấn đề: vấn đề là gì → thiết kế nào hỏng và hỏng ở đâu (sơ đồ, chỗ đỏ) → cách khắc phục → vì sao chọn cách đó. Không cần số liệu ở đây (số ở chương 7).}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{p{4.2cm}p{3.2cm}p{6.2cm}}
+\toprule
+\textbf{Problem} & \textbf{Exposed by} & \textbf{Design answer}\\
+\midrule
+1. Add and remove capacity automatically & (all stages solve it) & Serverless, stateless functions, pay per request\\
+2. Not every layer scales in time & Stage 2 (Failed) & SQS queue, at most $N$ workers write to the database\\
+3. Stay correct when many copies run in parallel & Stage 1 (Overbooking) & Conditional atomic write, idempotency by \texttt{requestId}\\
+\bottomrule
+\end{tabular}
+\caption{Three problems an elastic application must solve.}
+\label{tab:problems}
+\end{table}
+
+\subsection{Problem 1: adding and removing capacity}
+\guide{Server tự quản phải đoán số máy; lúc vắng vẫn trả tiền. Serverless: mỗi request một bản Lambda, không giữ trạng thái trong máy (trạng thái nằm ở DynamoDB/SQS), nên thêm bớt bản chạy không mất dữ liệu. Cả ba stage đều giải vấn đề này. Có thể nhắc lại Figure~\ref{fig:elastic-layers}.}
+\todo{viết}
+
+\subsection{Problem 3: correctness under parallel execution}
+\guide{Đặt vấn đề 3 trước vấn đề 2 vì Stage 1 → Stage 2 → Stage 3 là thứ tự cải tiến. Stage 1 đọc \texttt{enrolled} rồi ghi, hai thao tác rời: hai request cùng đọc 49/50 → cả hai ghi → 51 bản ghi (Figure~\ref{fig:stage1}). Code: \texttt{project/app/services/stage1/register.py}.}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{figures/02-stage1-naive.pdf}
+\caption{Stage 1 (Naive): read, then write. Two requests both see a free seat.}
+\label{fig:stage1}
+\end{figure}
+\guide{Khắc phục (Stage 2): một TransactWriteItems gồm (a) tăng \texttt{enrolled} với điều kiện \texttt{enrolled < capacity}, (b) tạo Registration với điều kiện chưa tồn tại. DynamoDB kiểm điều kiện và ghi trong một bước nên không còn khoảng hở. Bấm đúp: Stage 3 thêm thao tác thứ ba cập nhật Request với điều kiện \texttt{status = processing}, nên SQS giao lặp (at-least-once) cũng không ghi hai lần. Code: \texttt{stage2/register.py}, \texttt{stage3/worker.py}.}
+\todo{viết, có thể chèn đoạn code transaction rút gọn 8--10 dòng}
+
+\subsection{Problem 2: a layer that does not scale in time}
+\guide{Stage 2 đúng nhưng ghi thẳng: burst → hàng trăm Lambda đồng thời → bảng provisioned bị throttle → SDK retry làm Lambda chạy lâu → chạm giới hạn concurrency → Lambda throttle → 5xx (Figure~\ref{fig:stage2}).}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/03-stage2-atomic.pdf}
+\caption{Stage 2 (Atomic): correct writes, but the burst hits the database directly.}
+\label{fig:stage2}
+\end{figure}
+\guide{Khắc phục (Stage 3): receiver chỉ ghi Request và đẩy vào SQS rồi trả 202 trong vài chục ms; hàng đợi giữ burst; worker giới hạn N ghi với tốc độ database chịu được (Figure~\ref{fig:stage3}). Nói rõ các lựa chọn: N (mặc định 5), batch 10, \texttt{report\_batch\_item\_failures}, visibility timeout, DLQ sau 5 lần, client poll \texttt{/status}.}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/04-stage3-buffered.pdf}
+\caption{Stage 3 (Buffered): the queue absorbs the burst, $N$ workers write at a steady rate.}
+\label{fig:stage3}
+\end{figure}
+\todo{viết}
+
+\subsection{Design trade-offs}
+\guide{Cái giá của Stage 3: phải chờ kết quả (Time to result), tốn thêm chi phí polling, phức tạp hơn. Vì sao vẫn chọn. Một đoạn ngắn, chi tiết để chương 8.}
+\todo{viết}

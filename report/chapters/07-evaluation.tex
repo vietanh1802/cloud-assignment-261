@@ -1,0 +1,98 @@
+\section{Evaluation}
+\label{sec:evaluation}
+
+\guide{Khoảng 3 trang. Bảng~\ref{tab:results} là bảng chính, đọc một lần là thấy kết luận. Số liệu dưới đây đã chép đúng từ \texttt{project-slides/content/03-results.tex} (nhánh \texttt{project-slides}, 17 lần đo ngày 30/11). Không sửa số. Phần chữ còn phải viết.}
+
+\subsection{Method}
+\guide{Kịch bản: 20 lớp $\times$ 50 chỗ = 1.000 chỗ; 1k / 5k / 10k sinh viên đến trong 10 s; 10\% bấm đúp. Mỗi lần chạy: seed → k6 trên EC2 cùng region → verify đếm bản ghi Registration thật (không tin \texttt{enrolled}) → CloudWatch. Biến: Stage 1/2/3; Stage 3 với $N$ = 2, 5, 10; DynamoDB provisioned (25 WCU/RCU) và on-demand. Tổng 17 lần, mỗi cấu hình một lần. Công cụ: \texttt{project/tools/loadtest/}.}
+\todo{viết 1 đoạn}
+
+\subsection{Main results}
+\begin{table}[H]
+\centering
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
+\toprule
+ & \textbf{Stage 1 -- Naive} & \textbf{Stage 2 -- Atomic} & \textbf{Stage 3 -- Buffered}\\
+\midrule
+Overbooking (seats), 1k / 5k / 10k students & \cellcolor{red!15}25 / 632 / 6{,}662 & \cellcolor{green!15}0 / 0 / 0 & \cellcolor{green!15}0 / 0 / 0\\
+Failed (HTTP 5xx), 5k / 10k & 0\% / 0.29\%$^{a}$ & \cellcolor{red!15}4.45\% / 61.6\% & \cellcolor{green!15}0\% / $\le$0.01\%\\
+Time to result p95, 5k & $\approx$1 s & 966 ms & \cellcolor{red!15}103 s\\
+Time to result p95, 10k & -- & -- & \cellcolor{red!15}276 s\\
+Cost per 10{,}000 registrations, 5k & \$0.014 & \$0.026 & \$0.247\\
+\bottomrule
+\end{tabular}
+\caption{Measured results (provisioned tables, Stage 3 with $N=5$). Red: the weakness of each stage.}
+\label{tab:results}
+\end{table}
+\prework
+\noindent{\footnotesize $^{a}$ Stage 1 returns almost no errors, but its answers are wrong (overbooking).}
+
+\guide{Viết 3 đoạn, mỗi đoạn một hàng quan trọng: Stage 1 sai (vấn đề 3), Stage 2 sập ở 10k (vấn đề 2), Stage 3 đúng và không sập nhưng phải chờ và đắt hơn khoảng 10 lần.}
+\todo{viết}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/errors.pdf}
+\caption{Failed requests by stage and load (v1, v2, v3 in the chart are Stage 1, 2, 3).}
+\label{fig:errors}
+\end{figure}
+
+\subsection{Why Stage 2 collapses}
+\guide{Dây chuyền lỗi ở 10k: DynamoDB throttle 15.925 lần → SDK retry, Lambda chạy trung bình 1,56 s (thay vì khoảng 50 ms) → chạm giới hạn 1.000 Lambda đồng thời → Lambda throttle 4.220 request. Tổng gửi 11.014, trả 5xx 6.789. Gắn với Figure~\ref{fig:stage2}.}
+\todo{viết}
+
+\subsection{Waiting time and the choice of $N$}
+\guide{Stage 3 trả Accepted dưới 1 s (p95) nhưng Time to result p95 là 103 s (5k), 276 s (10k). Ở 5k, median chờ: 65 s ($N=2$), 24 s ($N=5$), 49 s ($N=10$); nhiều worker hơn thì throttle nhiều hơn (1.744 so với 478 lần). Đuôi dài do visibility timeout 180 s.}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/latency.pdf}
+\caption{Accept latency and time to result (v1, v2, v3 in the chart are Stage 1, 2, 3).}
+\label{fig:latency}
+\end{figure}
+\todo{viết}
+
+\subsection{Provisioned versus on-demand capacity}
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{Stage 2} & \multicolumn{2}{c}{Stage 3 ($N=5$)}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+5k students & provisioned & on-demand & provisioned & on-demand\\
+\midrule
+HTTP 5xx & 4.45\% & 0\% & 0\% & 0\%\\
+DynamoDB throttle events & 2{,}610 & 0 & 478 & 0\\
+Time to result, p95 & 966 ms & 823 ms & 103 s & 53 s\\
+Cost per 10{,}000 registrations & \$0.026 & \$0.046 & \$0.247 & \$0.240\\
+\bottomrule
+\end{tabular}
+\caption{Effect of DynamoDB capacity mode at 5k students.}
+\label{tab:ondemand}
+\end{table}
+\prework
+\guide{Ý chính: khi database cũng co giãn (on-demand), Stage 2 không còn lỗi ở 5k và rẻ hơn; hàng đợi cần nhất khi phía sau có thành phần không co giãn kịp. Chi phí Stage 3: 61\% là API Gateway do polling \texttt{/status}.}
+\todo{viết}
+
+\subsection{Demo Lab run on the deployed system}
+\guide{Đây là số từ nút ``Mô phỏng mở đăng ký'' của Demo Lab ngày 03/12 (20 Lambda sinh viên ảo, 10 s, khoảng 10\% bấm đúp), chỉ để minh hoạ bản deploy cuối chạy đúng. Không phải số đo chính, không trộn với Bảng~\ref{tab:results}.}
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+5{,}000 simulated students & Stage 1 & Stage 2 & Stage 3\\
+\midrule
+Registered (real records) & 2{,}060 & 1{,}000 & 1{,}000\\
+Rejected & 2{,}940 & 3{,}580 & 4{,}000\\
+Failed & 0 & \cellcolor{red!15}420 (8.4\%) & 0\\
+Overbooking & \cellcolor{red!15}1{,}060 & 0 & 0\\
+Duplicate registrations & 0 & 0 & 0\\
+All results known after & 13.5 s & 18.8 s & 81 s\\
+\bottomrule
+\end{tabular}
+\caption{Demo Lab simulation on the final deployment (3 Dec 2026). Stage 3 queue peaked at 4{,}905 messages after 14 s and was empty after 81 s.}
+\label{tab:demolab}
+\end{table}
+\todo{viết 1 đoạn}

@@ -1,0 +1,35 @@
+\section{Implementation}
+\label{sec:implementation}
+
+\guide{Khoảng 3 trang, nhiều ảnh, ít chữ. Ảnh chụp lấy từ task \#114 (che account ID).}
+
+\subsection{Infrastructure as code}
+\guide{Một CDK app (Python), 9 stack: ProjectWeb, ProjectAuth, ProjectStage1/2/3, ProjectLab, ProjectApi, ProjectWebFiles, ProjectDashboard. Route và Lambda khai báo một chỗ (\texttt{infra/routes.py}). \texttt{cdk deploy --all} khoảng 15 phút, \texttt{cdk destroy --all} dọn sạch. Nguồn: \texttt{project/README.md}.}
+\todo{viết}
+
+\subsection{Student pages}
+\guide{Danh mục lớp (tìm, lọc còn chỗ, số chỗ tự cập nhật), trạng thái Đang xử lý → Đã đăng ký / Lớp đầy, Môn của tôi + huỷ. Web: HTML tĩnh, Alpine.js, Tailwind, không có bước build.}
+\shot{danh mục lớp và trạng thái đăng ký}
+\shot{Môn của tôi}
+\todo{viết}
+
+\subsection{Registration office (admin) pages}
+\guide{Đợt đăng ký (mở/đóng, cache cờ 5 s), Theo dõi (lấp đầy, hàng đợi, thời gian ước tính, Registered/Rejected/Failed/Overbooking), Quản lý lớp + CSV, Yêu cầu lỗi + Xử lý lại.}
+\shot{trang Theo dõi trong lúc mô phỏng}
+\shot{Quản lý lớp hoặc Yêu cầu lỗi}
+\todo{viết}
+
+\subsection{Demo Lab}
+\guide{Chọn stage, sơ đồ của stage, nút ``Mô phỏng mở đăng ký'' (20 Lambda sinh viên ảo gọi route kiểm thử qua HTTP API thật, trong 10 s, 10\% bấm đúp), Reset, bảng so sánh.}
+\shot{Demo Lab sau khi mô phỏng Stage 1 (lớp vượt sĩ số tô đỏ)}
+\shot{Demo Lab, bảng so sánh ba stage}
+\todo{viết}
+
+\subsection{Monitoring}
+\guide{CloudWatch dashboard \texttt{project-261}: Lambda concurrency, độ dài hàng đợi, DynamoDB throttle, lỗi. Ảnh nên thấy scale-out rồi scale-in.}
+\shot{CloudWatch dashboard trong lúc mô phỏng Stage 3}
+\todo{viết}
+
+\subsection{Testing}
+\guide{Hai chỗ test: (1) pytest gọi HTTP API qua \texttt{BASE\_URL}: ở máy là server chạy chính các handler với DynamoDB/SQS giả lập (moto), trên AWS là link thật; (2) Playwright trên trình duyệt. Cùng bộ test chạy ở máy và trên AWS. Số test: \todo{số test cuối cùng}.}
+\todo{viết}

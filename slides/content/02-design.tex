@@ -1,0 +1,62 @@
+% Slide 4-9: 3 vấn đề, mỗi vấn đề sơ đồ lỗi -> khắc phục, rồi kiến trúc cuối.
+\section{Design}
+\begin{frame}
+\frametitle{Problem 1: Add and Remove Capacity}
+\centering
+\includegraphics[width=0.92\linewidth,height=0.62\textheight,keepaspectratio]{images/diagrams/05-elastic-layers.pdf}\par
+\small Serverless: one Lambda per request, no state in the function, pay per request.\\
+But a fixed-capacity layer behind it does \textbf{not} scale in time.
+\end{frame}
+
+\begin{frame}
+\frametitle{Problem 3 -- Stage 1: Read, Then Write}
+\centering
+\includegraphics[width=0.62\linewidth,height=0.7\textheight,keepaspectratio]{images/diagrams/02-stage1-naive.pdf}\par
+\small Two requests both see a free seat $\Rightarrow$ \textcolor{Bad}{\textbf{Overbooking}}.
+\end{frame}
+
+\begin{frame}[fragile]
+\frametitle{Fix: One Conditional Transaction (Stage 2, Stage 3)}
+\begin{columns}[c]
+\begin{column}{0.54\textwidth}
+\footnotesize
+\begin{verbatim}
+TransactWriteItems:
+  Courses:   enrolled += 1
+             IF enrolled < capacity
+  Registrations: put
+             IF not exists(studentId, courseId)
+  Requests:  status = ok        (Stage 3)
+             IF status = processing
+\end{verbatim}
+\end{column}
+\begin{column}{0.42\textwidth}
+\small
+\begin{itemize}
+\item Check and write in \textbf{one step}: no gap between read and write.
+\item Double click or SQS redelivery $\Rightarrow$ still one registration (idempotent by \texttt{requestId}).
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}
+\frametitle{Problem 2 -- Stage 2: The Burst Hits the Database}
+\centering
+\includegraphics[width=0.8\linewidth,height=0.6\textheight,keepaspectratio]{images/diagrams/03-stage2-atomic.pdf}\par
+\small Correct, but at 10k students: DynamoDB throttles $\rightarrow$ slow Lambdas $\rightarrow$ Lambda throttles $\rightarrow$ \textcolor{Bad}{\textbf{61.6\% Failed}}.
+\end{frame}
+
+\begin{frame}
+\frametitle{Fix: Queue + $N$ Workers (Stage 3)}
+\centering
+\includegraphics[width=0.8\linewidth,height=0.6\textheight,keepaspectratio]{images/diagrams/04-stage3-buffered.pdf}\par
+\small Receiver answers \textbf{202 Accepted} fast; SQS absorbs the burst; $N=5$ workers write at a rate the table can take.
+\end{frame}
+
+\begin{frame}
+\frametitle{Final Architecture}
+\centering
+\includegraphics[width=0.95\linewidth,height=0.7\textheight,keepaspectratio]{images/diagrams/01-architecture.pdf}\par
+\small One CDK app, 9 stacks: \texttt{cdk deploy --all} / \texttt{cdk destroy --all}.
+\end{frame}

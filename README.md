@@ -1,5 +1,7 @@
 # CO3141 Cloud Computing – Semester 261
 
+> Nhánh `final-docs`: report, slide và kịch bản video của mini-project. Xem [DOCS.md](DOCS.md).
+
 Group repository for the **mini-project** and the **seminar** of CO3141 Cloud Computing (HCMUT, semester 261). Both run on **Amazon Web Services**.
 
 | Member | GitHub |

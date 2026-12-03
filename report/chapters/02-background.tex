@@ -1,0 +1,26 @@
+\section{Background}
+\label{sec:background}
+
+\guide{Khoảng 2 trang. Chỉ nhắc kiến thức môn học cần để hiểu phần sau, không viết giáo trình. Nguồn: slide môn CO3141, tài liệu AWS.}
+
+\subsection{Elasticity and scalability}
+\guide{Elasticity = tự thêm, bớt tài nguyên theo tải, trả tiền theo dùng. Phân biệt với scalability. Scale-out / scale-in.}
+\todo{viết}
+
+\subsection{Serverless services used}
+\guide{Mỗi dịch vụ 1--2 câu, nhấn vào cách nó co giãn: API Gateway (HTTP API), Lambda (mỗi request một bản chạy, giới hạn concurrency của account), SQS (hàng đợi, at-least-once, visibility timeout, DLQ), DynamoDB (on-demand và provisioned, throttle, conditional write, TransactWriteItems), S3 + CloudFront, Cognito, CloudWatch, CDK.}
+\todo{viết}
+
+\subsection{Limits of elasticity}
+\guide{Không phải tầng nào cũng co giãn kịp: Lambda lên hàng trăm bản trong vài giây, còn bảng provisioned hoặc hệ thống cũ thì công suất cố định. Dùng Figure~\ref{fig:elastic-layers}.}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/05-elastic-layers.pdf}
+\caption{Elastic and non-elastic layers. A queue sits at the boundary.}
+\label{fig:elastic-layers}
+\end{figure}
+\todo{viết 1 đoạn giải thích hình}
+
+\subsection{Queue-based load leveling}
+\guide{Pattern đặt hàng đợi giữa tầng nhận và tầng xử lý để san phẳng burst. Nêu cái giá: phải chờ kết quả.}
+\todo{viết}

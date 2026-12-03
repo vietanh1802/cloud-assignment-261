@@ -1,0 +1,16 @@
+\section{Discussion}
+\label{sec:discussion}
+
+\guide{Khoảng 1,5 trang.}
+
+\subsection{Trade-offs}
+\guide{Đúng và không sập đổi lấy thời gian chờ và chi phí polling. Khi nào không cần hàng đợi (database on-demand đủ cho burst). Khi nào bắt buộc (phía sau là hệ thống cố định công suất).}
+\todo{viết}
+
+\subsection{Limitations}
+\guide{Mỗi cấu hình chỉ đo một lần; thứ tự $N=5$ và $N=10$ ở 5k cần đo lại. Chưa đo on-demand ở 10k. Burst capacity của DynamoDB phụ thuộc thời gian nghỉ trước mỗi lần chạy. Chỉ một region (us-east-1). Đóng đợt có hiệu lực chậm tối đa 5 s. Demo Lab chỉ để minh hoạ.}
+\todo{viết}
+
+\subsection{Future work}
+\guide{Đẩy kết quả qua WebSocket thay cho polling (giảm phần lớn chi phí Stage 3), visibility timeout ngắn hơn để cắt đuôi chờ, hàng chờ khi lớp đầy (waitlist), giới hạn tốc độ theo từng người dùng, chọn $N$ theo công suất bảng.}
+\todo{viết}

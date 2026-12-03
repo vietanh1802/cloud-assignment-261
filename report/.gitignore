@@ -1,0 +1,7 @@
+# Root .gitignore blocks *.tex, *.pdf, *.drawio. Report sources and figures belong in git here.
+!*.tex
+!figures/*.pdf
+!figures/*.drawio
+
+build/
+report.pdf

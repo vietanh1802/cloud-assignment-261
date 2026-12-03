@@ -1,0 +1,22 @@
+\section{Requirements}
+\label{sec:requirements}
+
+\guide{Khoảng 1--1,5 trang. Lấy từ user stories trong spec (issue \#121).}
+
+\subsection{Actors}
+\guide{Sinh viên, phòng đào tạo (admin), người trình diễn (Demo Lab), người vận hành.}
+\todo{viết}
+
+\subsection{Functional requirements}
+\guide{Bảng ngắn. Sinh viên: đăng nhập, xem lớp, tìm, lọc, đăng ký, xem trạng thái, môn của tôi, huỷ, đăng xuất. Admin: mở/đóng đợt, theo dõi, quản lý lớp, danh sách lớp + CSV, yêu cầu lỗi + xử lý lại. Demo Lab: chọn stage, mô phỏng, reset, so sánh.}
+\todo{bảng chức năng}
+
+\subsection{Non-functional requirements}
+\guide{Bảng: mỗi yêu cầu có cách kiểm. Gợi ý:
+(1) Chịu burst 10.000 lượt trong 10 giây mà không Failed;
+(2) Không Overbooking, không đăng ký trùng (kể cả bấm đúp);
+(3) Phản hồi Accepted nhanh dù kết quả có thể chậm;
+(4) Không yêu cầu nào bị mất (DLQ, xử lý lại);
+(5) Lúc vắng không tốn tiền máy chạy không;
+(6) Dựng và dọn bằng một lệnh.}
+\todo{bảng phi chức năng}

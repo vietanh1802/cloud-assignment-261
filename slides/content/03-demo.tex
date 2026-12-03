@@ -1,0 +1,36 @@
+% Slide 10-11: app và Demo Lab. Ảnh chụp lấy từ #114 (che account ID).
+\section{Demo}
+\begin{frame}
+\frametitle{The Application}
+\begin{columns}[T]
+\begin{column}{0.32\textwidth}\centering
+\textbf{Student}\par\smallskip
+\placeholder{\#114}{Ảnh: danh mục lớp, trạng thái đăng ký}
+\end{column}
+\begin{column}{0.32\textwidth}\centering
+\textbf{Registration office}\par\smallskip
+\placeholder{\#114}{Ảnh: trang Theo dõi (lấp đầy, hàng đợi)}
+\end{column}
+\begin{column}{0.32\textwidth}\centering
+\textbf{Demo Lab}\par\smallskip
+\placeholder{\#114}{Ảnh: Demo Lab, Stage 1 vượt sĩ số}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}
+\frametitle{Demo Lab: 5{,}000 Simulated Students}
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+5{,}000 students in 10 s & Stage 1 & Stage 2 & Stage 3\\
+\midrule
+Registered (real records) & 2{,}060 & 1{,}000 & 1{,}000\\
+Failed & 0 & \textcolor{Bad}{\textbf{420 (8.4\%)}} & \textcolor{Good}{0}\\
+Overbooking & \textcolor{Bad}{\textbf{1{,}060}} & 0 & \textcolor{Good}{0}\\
+All results known after & 13.5 s & 18.8 s & 81 s\\
+\bottomrule
+\end{tabular}\par\bigskip
+\small Stage 3 queue: peak 4{,}905 messages at 14 s, empty at 81 s.
+\par\vfill{\fontsize{7}{8.5}\selectfont\color{gray}Demo Lab button on the final deployment, 3 Dec 2026 (20 simulated-student Lambdas, $\sim$10\% double-click). For illustration only; the measured results are on the next slides.\par}
+\end{frame}

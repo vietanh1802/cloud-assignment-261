@@ -1,0 +1,36 @@
+% Slide 2-3: bài toán và 3 vấn đề.
+\section{Problem}
+\begin{frame}
+\frametitle{Registration Day: Everyone Clicks at Once}
+\begin{columns}[c]
+\begin{column}{0.5\textwidth}
+\begin{itemize}
+\item $\sim$10{,}000 clicks within \textbf{10 seconds}.
+\item Almost no traffic the rest of the term.
+\item Two ways to fail:
+\begin{itemize}
+\item \textcolor{Bad}{\textbf{Crash}}: database overloaded, students get errors.
+\item \textcolor{Bad}{\textbf{Wrong}}: two students take the last seat, 51/50.
+\end{itemize}
+\end{itemize}
+\end{column}
+\begin{column}{0.46\textwidth}
+\placeholder{\#116}{Hình burst: số request theo thời gian, đỉnh trong 10 s.\par Vẽ đơn giản bằng TikZ hoặc ảnh.}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}
+\frametitle{Three Problems an Elastic App Must Solve}
+\centering
+\begin{tabular}{@{}L{5.2cm}L{3.4cm}L{5.4cm}@{}}
+\toprule
+\textbf{Problem} & \textbf{Exposed by} & \textbf{Design answer}\\
+\midrule
+1. Add and remove capacity automatically & all stages solve it & Serverless, stateless\\\addlinespace[4pt]
+2. Not every layer scales in time & \textcolor{Bad}{Stage 2}: Failed & Queue + at most $N$ workers\\\addlinespace[4pt]
+3. Stay correct with many parallel copies & \textcolor{Bad}{Stage 1}: Overbooking & Conditional atomic write\\
+\bottomrule
+\end{tabular}\par\bigskip
+\small Stage 1 $\rightarrow$ Stage 2 $\rightarrow$ \textbf{Stage 3 (main design)}: each stage fixes the previous one.
+\end{frame}
