@@ -12,6 +12,7 @@ from botocore.exceptions import ClientError
 from common.api import FORBIDDEN, BadRequest, fields, has_test_key, response, student_id
 from common.aws import QUEUE_URL, REQUESTS, ddb, now, sqs
 from common.courses import scan_courses
+from common.round import cached_round
 
 REQUEST_TTL = 24 * 3600
 _course_ids = None  # danh sách lớp, đọc 1 lần cho mỗi container
@@ -62,11 +63,15 @@ def handler(event, context):
         request_id, course_id = fields(event, "requestId", "courseId")
     except BadRequest as e:
         return response(400, {"error": "BAD_REQUEST", "message": str(e)})
+    rnd = cached_round()
+    if rnd["status"] != "open":
+        msg = "Đợt đăng ký đã đóng" if rnd["openedAt"] else "Đợt đăng ký chưa mở"
+        return response(409, {"error": "ROUND_CLOSED", "message": msg})
     return accept(request_id, sid, course_id)
 
 
 def test_handler(event, context):
-    """Route kiểm thử: studentId trong body, cần mã bí mật."""
+    """Route kiểm thử: studentId trong body, cần mã bí mật. Không kiểm đợt đăng ký (k6, mô phỏng chạy lúc nào cũng được)."""
     if not has_test_key(event):
         return FORBIDDEN
     try:

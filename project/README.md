@@ -72,6 +72,10 @@ Cognito tắt tự đăng ký. Deploy xong có sẵn 4 tài khoản, đăng nh�
 
 Mật khẩu đặt trong [`infra/auth.py`](app/infra/auth.py).
 
+## Đợt đăng ký
+
+Admin mở hoặc đóng đợt ở trang **Đợt đăng ký** (`GET·PUT /admin/round`, lưu trong bảng `Config` của Stage 3). Mới deploy chưa có bản ghi thì đợt coi như **đang mở**, để demo và test chạy ngay. Receiver của route sinh viên đọc cờ và cache 5 giây ([`common/round.py`](app/services/common/round.py)), nên đóng đợt có hiệu lực chậm tối đa 5 giây; đợt đóng thì `POST /register` trả `409 ROUND_CLOSED`. Worker không kiểm cờ. Route kiểm thử không kiểm cờ, để k6 và mô phỏng chạy được bất kể đợt thật đang mở hay đóng. Mọi route `/admin/*` trả 403 nếu token không thuộc group `admin`.
+
 ## Route kiểm thử
 
 `POST /test/<stage>/register {requestId, studentId, courseId}` với `<stage>` là `stage1`, `stage2`, `stage3`: cho k6 và mô phỏng gửi `studentId` tuỳ ý mà không cần đăng nhập. Phải có header `x-test-key` đúng mã bí mật (sinh khi deploy, lưu trong Secrets Manager; lệnh lấy mã là output `TestKeyCommand` của ProjectAuth). Kèm `GET /test/<stage>/courses` và `GET /test/stage3/status/{requestId}`. Stage 3 dùng cùng hàm `accept()` với route sinh viên.

@@ -74,6 +74,7 @@ class BufferedStack(StageStack):
         courses = self.table("Courses", "courseId")
         registrations = self.table("Registrations", "studentId", "courseId")
         requests = self.table("Requests", "requestId", ttl="ttl")
+        config = self.table("Config", "key")  # key="round": đợt đăng ký
 
         dlq = sqs.Queue(self, "Dlq", queue_name="project-stage3-dlq", retention_period=Duration.days(4))
         queue = sqs.Queue(
@@ -81,7 +82,8 @@ class BufferedStack(StageStack):
             visibility_timeout=Duration.seconds(180),  # >= 6 × timeout của worker
             dead_letter_queue=sqs.DeadLetterQueue(queue=dlq, max_receive_count=5))
         env = {"COURSES_TABLE": courses.table_name, "REGISTRATIONS_TABLE": registrations.table_name,
-               "REQUESTS_TABLE": requests.table_name, "QUEUE_URL": queue.queue_url, "TEST_KEY": test_key}
+               "REQUESTS_TABLE": requests.table_name, "QUEUE_URL": queue.queue_url, "TEST_KEY": test_key,
+               "CONFIG_TABLE": config.table_name}
 
         courses.grant_read_data(self.function("stage3-courses", env))
         for name in ("stage3-receiver", "stage3-test-register"):  # route sinh viên và route kiểm thử
@@ -89,6 +91,8 @@ class BufferedStack(StageStack):
             courses.grant_read_data(receiver)
             requests.grant_read_write_data(receiver)
             queue.grant_send_messages(receiver)
+        config.grant_read_data(self.functions["stage3-receiver"])
+        config.grant_read_write_data(self.function("stage3-admin-round", env))
         requests.grant_read_data(self.function("stage3-status", env))
         worker = self.function("stage3-worker", env, timeout=30)
         for t in (courses, registrations, requests):
@@ -98,5 +102,5 @@ class BufferedStack(StageStack):
             queue, batch_size=10, max_concurrency=n, report_batch_item_failures=True))
 
         self.outputs(CoursesTable=courses.table_name, RegistrationsTable=registrations.table_name,
-                     RequestsTable=requests.table_name, QueueUrl=queue.queue_url, QueueName=queue.queue_name,
+                     RequestsTable=requests.table_name, ConfigTable=config.table_name, QueueUrl=queue.queue_url, QueueName=queue.queue_name,
                      DlqName=dlq.queue_name, WorkerConcurrency=str(n))

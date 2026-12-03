@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 import requests
 
-from helpers import headers_of, new_student
+from helpers import headers_of, new_student, set_round, wait_round
 
 APP = Path(__file__).resolve().parents[1]
 
@@ -27,7 +27,8 @@ def local_server():
         return
     api_port, web_port = free_port(), free_port()
     proc = subprocess.Popen([sys.executable, str(APP / "local" / "server.py"),
-                             "--port", str(api_port), "--web-port", str(web_port)])
+                             "--port", str(api_port), "--web-port", str(web_port)],
+                            env={"ROUND_CACHE_SECONDS": "1", **os.environ})
     base = f"http://127.0.0.1:{api_port}"
     deadline = time.time() + 30
     while True:
@@ -58,3 +59,11 @@ def web_url(local_server):
 def student():
     sid = new_student()
     return {"id": sid, "headers": headers_of(sid)}
+
+
+@pytest.fixture
+def reopen_round(base_url):
+    """Test đổi đợt đăng ký: xong thì mở lại để test khác đăng ký được."""
+    yield
+    set_round(base_url, "open")
+    wait_round(base_url, "open")

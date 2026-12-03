@@ -11,6 +11,7 @@ FUNCTIONS = {
     "stage3-test-register": "stage3.receiver.test_handler",
     "stage3-status": "stage3.status.handler",
     "stage3-worker": "stage3.worker.handler",
+    "stage3-admin-round": "stage3.admin_round.handler",
 }
 
 # Route sinh viên (Stage 3, hệ thống chính) ở gốc, cần token Cognito.
@@ -19,6 +20,8 @@ ROUTES = [
     ("GET", "/courses", "stage3-courses"),
     ("POST", "/register", "stage3-receiver"),
     ("GET", "/status/{requestId}", "stage3-status"),
+    ("GET", "/admin/round", "stage3-admin-round"),
+    ("PUT", "/admin/round", "stage3-admin-round"),
     ("GET", "/test/stage1/courses", "stage1-courses"),
     ("POST", "/test/stage1/register", "stage1-register"),
     ("GET", "/test/stage2/courses", "stage2-courses"),

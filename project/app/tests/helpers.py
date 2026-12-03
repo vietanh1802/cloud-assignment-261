@@ -77,6 +77,26 @@ def wait_result(base_url, request_id, timeout=30):
     return "processing"
 
 
+def set_round(base_url, status):
+    r = requests.put(f"{base_url}/admin/round", json={"status": status}, headers=headers_of("admin"))
+    assert r.status_code == 200, r.text
+
+
+def round_seen_by_receiver(base_url):
+    """Hỏi receiver bằng lớp không tồn tại (không ghi gì): đợt đóng -> ROUND_CLOSED, đợt mở -> UNKNOWN_COURSE."""
+    r = requests.post(f"{base_url}/register", json={"requestId": str(uuid.uuid4()), "courseId": "NONE"},
+                      headers=headers_of(new_student()))
+    return "closed" if r.json().get("error") == "ROUND_CLOSED" else "open"
+
+
+def wait_round(base_url, status, timeout=8):
+    """Receiver cache cờ round tối đa 5 s: chờ tới khi receiver thấy trạng thái mới."""
+    deadline = time.time() + timeout
+    while round_seen_by_receiver(base_url) != status:
+        assert time.time() < deadline, f"receiver chưa thấy đợt {status} sau {timeout} s"
+        time.sleep(0.3)
+
+
 def courses(base_url, stage="stage3"):
     return {c["courseId"]: c for c in requests.get(f"{base_url}/test/{stage}/courses").json()["courses"]}
 

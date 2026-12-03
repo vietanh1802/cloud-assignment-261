@@ -19,6 +19,8 @@
       <label class="flex items-center gap-1"><input type="checkbox" data-testid="only-open" x-model="onlyOpen"> Còn chỗ</label>
     </div>
     <p class="text-sm text-red-600 mb-2" x-show="error" x-text="error"></p>
+    <p class="text-sm border border-amber-300 bg-amber-50 px-3 py-2 mb-2" data-testid="round-message"
+       x-show="roundMessage" x-text="roundMessage"></p>
     <table class="w-full text-sm bg-white border">
       <thead class="text-left bg-gray-100">
         <tr>
@@ -59,7 +61,7 @@
 
     function catalog() {
       return {
-        courses: [], status: {}, error: '', q: '', onlyOpen: false,
+        courses: [], status: {}, error: '', roundMessage: '', q: '', onlyOpen: false,
         async init() {
           await this.load();
           setInterval(() => document.hidden || this.load(), 3000);
@@ -84,13 +86,16 @@
           this.status[c.courseId] = 'processing';
           try {
             let r = await api('POST', '/register', { requestId, courseId: c.courseId });
+            this.roundMessage = '';
             for (let i = 0; r.status === 'processing' && i < 120; i++) {
               await sleep(1000);
               r = await api('GET', '/status/' + requestId);
             }
             this.status[c.courseId] = r.status;
           } catch (e) {
-            this.status[c.courseId] = 'error';
+            const closed = e.data && e.data.error === 'ROUND_CLOSED';
+            this.roundMessage = closed ? e.data.message : this.roundMessage;
+            this.status[c.courseId] = closed ? '' : 'error';
           }
           this.load();
         },

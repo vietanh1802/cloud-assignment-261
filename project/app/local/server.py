@@ -7,6 +7,7 @@ Route lấy từ infra/routes.py như trên AWS. Mỗi function được import 
 mình (giống mỗi Lambda một container). Worker Stage 3 chạy N luồng, lấy message khi hàng đợi có.
 Token: JWT không ký, server chỉ đọc claims rồi đưa vào requestContext như JWT authorizer;
 route cần đăng nhập mà không có token thì trả 401 như API Gateway.
+Biến môi trường ROUND_CACHE_SECONDS (mặc định 5): thời gian receiver cache cờ đợt đăng ký.
 """
 
 import argparse
@@ -71,7 +72,8 @@ def create_resources():
     queue = sqs.create_queue(QueueName="stage3-register", Attributes={
         "VisibilityTimeout": "180",
         "RedrivePolicy": json.dumps({"deadLetterTargetArn": dlq_arn, "maxReceiveCount": "5"})})["QueueUrl"]
-    envs["stage3"].update(REQUESTS_TABLE=table("stage3-requests", "requestId"), QUEUE_URL=queue)
+    envs["stage3"].update(REQUESTS_TABLE=table("stage3-requests", "requestId"), QUEUE_URL=queue,
+                          CONFIG_TABLE=table("stage3-config", "key"))
     for env in envs.values():
         env["TEST_KEY"] = os.environ.get("TEST_KEY", "local")
     return envs
