@@ -1,4 +1,4 @@
-name: T06 - CDK synth
+name: CDK synth
 
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ jobs:
 
     defaults:
       run:
-        working-directory: project/tests/smoke/t06_cdk
+        working-directory: project/app/infra
 
     steps:
       - name: Download repository
@@ -32,16 +32,15 @@ jobs:
       - name: Install CDK
         run: |
           npm install -g aws-cdk@2
-          python -m pip install "aws-cdk-lib>=2,<3" "constructs>=10,<11"
+          python -m pip install "aws-cdk-lib>=2.170,<3" "constructs>=10,<11"
 
       - name: Translate Python into CloudFormation
-        run: |
-          cdk synth T06CdkSmokeStack --app "python app.py" --no-lookups
+        run: cdk synth --no-lookups -q
 
-      - name: Save generated template
+      - name: Save generated templates
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: t06-cdk-template
-          path: project/tests/smoke/t06_cdk/cdk.out/T06CdkSmokeStack.template.json
+          name: cdk-templates
+          path: project/app/infra/cdk.out/*.template.json
           if-no-files-found: error
           retention-days: 7

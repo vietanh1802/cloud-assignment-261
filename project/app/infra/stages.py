@@ -1,0 +1,100 @@
+"""Stack của từng stage: bảng DynamoDB riêng và các Lambda trong services/."""
+
+from pathlib import Path
+
+from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack
+from aws_cdk import aws_dynamodb as ddb
+from aws_cdk import aws_lambda as lambda_
+from aws_cdk import aws_lambda_event_sources as sources
+from aws_cdk import aws_logs as logs
+from aws_cdk import aws_sqs as sqs
+
+from routes import FUNCTIONS
+
+SERVICES = str(Path(__file__).resolve().parents[1] / "services")
+
+
+class StageStack(Stack):
+    def table(self, name, pk, sk=None, provisioned=None, ttl=None):
+        # provisioned = (wcu, rcu): capacity cố định, không autoscale, giống lúc đo.
+        return ddb.Table(
+            self, name,
+            partition_key=ddb.Attribute(name=pk, type=ddb.AttributeType.STRING),
+            sort_key=ddb.Attribute(name=sk, type=ddb.AttributeType.STRING) if sk else None,
+            billing_mode=ddb.BillingMode.PROVISIONED if provisioned else ddb.BillingMode.PAY_PER_REQUEST,
+            write_capacity=provisioned[0] if provisioned else None,
+            read_capacity=provisioned[1] if provisioned else None,
+            time_to_live_attribute=ttl,
+            removal_policy=RemovalPolicy.DESTROY)
+
+    def function(self, name, env, timeout=10):
+        fn_name = f"project-{name}"
+        log_group = logs.LogGroup(self, f"{name}-logs", log_group_name=f"/aws/lambda/{fn_name}",
+                                  retention=logs.RetentionDays.ONE_WEEK, removal_policy=RemovalPolicy.DESTROY)
+        fn = lambda_.Function(
+            self, name, function_name=fn_name, runtime=lambda_.Runtime.PYTHON_3_12,
+            handler=FUNCTIONS[name], memory_size=256, timeout=Duration.seconds(timeout),
+            code=lambda_.Code.from_asset(SERVICES, exclude=["__pycache__", "*.pyc"]),
+            environment=env, log_group=log_group)
+        self.functions[name] = fn
+        return fn
+
+    def outputs(self, **values):
+        for k, v in values.items():
+            CfnOutput(self, k, value=v)
+        CfnOutput(self, "FunctionNames", value=",".join(f.function_name for f in self.functions.values()))
+
+
+class NaiveOrAtomicStack(StageStack):
+    """Stage 1 và Stage 2: Lambda ghi thẳng vào bảng provisioned."""
+
+    def __init__(self, scope, construct_id, *, stage, wcu, rcu, **kwargs):
+        super().__init__(scope, construct_id, **kwargs)
+        self.functions = {}
+        courses = self.table("Courses", "courseId", provisioned=(wcu, rcu))
+        registrations = self.table("Registrations", "studentId", "courseId", provisioned=(wcu, rcu))
+        env = {"COURSES_TABLE": courses.table_name, "REGISTRATIONS_TABLE": registrations.table_name}
+
+        courses.grant_read_data(self.function(f"{stage}-courses", env))
+        register = self.function(f"{stage}-register", env)
+        courses.grant_read_write_data(register)
+        registrations.grant_read_write_data(register)
+
+        self.outputs(CoursesTable=courses.table_name, RegistrationsTable=registrations.table_name,
+                     CapacityMode=f"provisioned ({wcu} WCU / {rcu} RCU)")
+
+
+class BufferedStack(StageStack):
+    """Stage 3: receiver -> SQS -> worker (tối đa N) -> transaction. Bảng on-demand."""
+
+    def __init__(self, scope, construct_id, *, n, **kwargs):
+        super().__init__(scope, construct_id, **kwargs)
+        self.functions = {}
+        courses = self.table("Courses", "courseId")
+        registrations = self.table("Registrations", "studentId", "courseId")
+        requests = self.table("Requests", "requestId", ttl="ttl")
+
+        dlq = sqs.Queue(self, "Dlq", queue_name="project-stage3-dlq", retention_period=Duration.days(4))
+        queue = sqs.Queue(
+            self, "Queue", queue_name="project-stage3-register",
+            visibility_timeout=Duration.seconds(180),  # >= 6 × timeout của worker
+            dead_letter_queue=sqs.DeadLetterQueue(queue=dlq, max_receive_count=5))
+        env = {"COURSES_TABLE": courses.table_name, "REGISTRATIONS_TABLE": registrations.table_name,
+               "REQUESTS_TABLE": requests.table_name, "QUEUE_URL": queue.queue_url}
+
+        courses.grant_read_data(self.function("stage3-courses", env))
+        receiver = self.function("stage3-receiver", env)
+        courses.grant_read_data(receiver)
+        requests.grant_read_write_data(receiver)
+        queue.grant_send_messages(receiver)
+        requests.grant_read_data(self.function("stage3-status", env))
+        worker = self.function("stage3-worker", env, timeout=30)
+        for t in (courses, registrations, requests):
+            t.grant_read_write_data(worker)
+        # N: số worker chạy đồng thời tối đa. Batch 10 message, chỉ message lỗi được giao lại.
+        worker.add_event_source(sources.SqsEventSource(
+            queue, batch_size=10, max_concurrency=n, report_batch_item_failures=True))
+
+        self.outputs(CoursesTable=courses.table_name, RegistrationsTable=registrations.table_name,
+                     RequestsTable=requests.table_name, QueueUrl=queue.queue_url, QueueName=queue.queue_name,
+                     DlqName=dlq.queue_name, WorkerConcurrency=str(n))

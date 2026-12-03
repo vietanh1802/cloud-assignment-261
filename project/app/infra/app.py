@@ -1,0 +1,25 @@
+"""CDK app của mini-project: mọi stack, dựng bằng `cdk deploy --all`, dọn bằng `cdk destroy --all`.
+
+    cdk synth                  # N = 5, Stage 1/2 provisioned 25 WCU / 25 RCU
+    cdk deploy --all -c n=10 -c wcu=50 -c rcu=50
+"""
+
+import os
+
+from aws_cdk import App, Environment, Tags
+
+from api import ApiStack
+from stages import BufferedStack, NaiveOrAtomicStack
+
+app = App()
+ctx = app.node.try_get_context
+env = Environment(account=os.environ.get("CDK_DEFAULT_ACCOUNT"), region="us-east-1")
+wcu, rcu = int(ctx("wcu") or 25), int(ctx("rcu") or 25)
+
+stage1 = NaiveOrAtomicStack(app, "ProjectStage1", stage="stage1", wcu=wcu, rcu=rcu, env=env)
+stage2 = NaiveOrAtomicStack(app, "ProjectStage2", stage="stage2", wcu=wcu, rcu=rcu, env=env)
+stage3 = BufferedStack(app, "ProjectStage3", n=int(ctx("n") or 5), env=env)
+ApiStack(app, "ProjectApi", functions={**stage1.functions, **stage2.functions, **stage3.functions}, env=env)
+
+Tags.of(app).add("Project", "cloud-261-project")
+app.synth()

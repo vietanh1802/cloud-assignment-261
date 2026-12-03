@@ -1,0 +1,4 @@
+# Kết quả đo không đưa lên GitHub
+results/
+k6-summary.json
+verify.json

@@ -14,7 +14,7 @@ Group repository for the **mini-project** and the **seminar** of CO3141 Cloud Co
 
 ## Mini-project: A course registration system that survives "everyone clicks at once"
 
-When registration opens, thousands of students hit the system in the same few seconds. We will build the same registration service in **three versions**, from naive to cloud-native. Then we will replay a simulated "registration opens" load spike and use measured data to show which version stays up and never overbooks a class.
+When registration opens, thousands of students hit the system in the same few seconds. We will build the same registration service in **three stages**, from naive to cloud-native. Then we will replay a simulated "registration opens" load spike and use measured data to show which stage stays up and never overbooks a class.
 
 ### Questions we want to answer
 1. When thousands of requests arrive at the same time, which architecture returns the fewest errors?
@@ -26,7 +26,7 @@ When registration opens, thousands of students hit the system in the same few se
 ```
 Browser ──► CloudFront + S3 (static web UI)
         └─► API Gateway ──► Lambda "receiver" ──► SQS ──► Lambda "worker" (max N concurrent) ──► DynamoDB
-                                 └── (versions 1 & 2: write directly) ─────────────────────────► DynamoDB
+                                 └── (stages 1 & 2: write directly) ─────────────────────────► DynamoDB
 
 k6 on EC2 (same region) ──► load test against API Gateway
 CloudWatch: queue depth, errors, throttling, latency
@@ -34,13 +34,13 @@ CloudWatch: queue depth, errors, throttling, latency
 
 **AWS services:** API Gateway, Lambda, SQS, DynamoDB, S3, CloudFront, CloudWatch. We also use EC2 to run the load generator.
 
-### Three versions
+### Three stages
 
-| Version | How it works | What it should show |
+| Stage | How it works | What it should show |
 |---|---|---|
-| **1 – Naive** | Lambda reads the remaining seats, then writes if a seat is free. | A race condition: two students can take the last seat, so the class is overbooked. |
-| **2 – Atomic write, no queue** | DynamoDB conditional writes. | No overbooking, but under a burst the provisioned table gets throttled and requests fail. |
-| **3 – Queue + atomic write** | Requests go into SQS, and a worker with limited concurrency processes them (*queue-based load leveling*). | No overbooking and no lost requests. Results arrive a bit later. |
+| **Stage 1 – Naive** | Lambda reads the remaining seats, then writes if a seat is free. | A race condition: two students can take the last seat, so the class is overbooked. |
+| **Stage 2 – Atomic** | DynamoDB conditional writes. | No overbooking, but under a burst the provisioned table gets throttled and requests fail. |
+| **Stage 3 – Buffered** | Requests go into SQS, and a worker with limited concurrency processes them (*queue-based load leveling*). | No overbooking and no lost requests. Results arrive a bit later. |
 
 ### Key technical decisions
 - **Atomic writes.** The worker uses a DynamoDB transaction with two operations. Either both succeed or neither does:
@@ -49,7 +49,7 @@ CloudWatch: queue depth, errors, throttling, latency
 - **Idempotency.** SQS delivers *at least once*, so the same message can arrive twice. Every request carries a client-generated `requestId`, and the result is written conditionally on that `requestId`, so retries never create duplicate registrations.
 - **Throttle knob.** We set the maximum concurrency of the SQS event source to N = 2, 5 or 10. This lets us study the trade-off between throughput and pressure on DynamoDB.
 - **Partial batch failures.** With `ReportBatchItemFailures`, only the failed messages are retried. A dead-letter queue catches messages that keep failing.
-- **Async result delivery.** Version 3 immediately returns "processing" together with the `requestId`. The browser then polls the status endpoint until a result is ready.
+- **Async result delivery.** Stage 3 immediately returns "processing" together with the `requestId`. The browser then polls the status endpoint until a result is ready.
 
 ### Experiment plan
 - **Baseline scenario:** 20 classes × 50 seats (1,000 seats in total), and 5,000 virtual students clicking within 10 seconds.
@@ -71,7 +71,7 @@ CloudWatch: queue depth, errors, throttling, latency
 ### Scope
 - **Required:**
   - list classes and remaining seats, register, view the result;
-  - all three versions;
+  - all three stages;
   - infrastructure as code (AWS CDK);
   - load-test scripts;
   - an analysis notebook.
@@ -125,13 +125,9 @@ CloudWatch: queue depth, errors, throttling, latency
 This repository holds **source code only** (application code, AWS CDK infrastructure, tests and demo scripts). Slides, presentation scripts, screenshots and measurement results are kept outside GitHub.
 
 ```
-project/        Mini-project: course registration system
-  infra/        AWS CDK stacks (planned)
-  backend/      Lambda functions: receiver, worker, versions 1–3 (planned)
-  web/          Static web UI on S3 + CloudFront (planned)
-  loadtest/     k6 scripts and the EC2 load generator (planned)
-  analysis/     Analysis notebooks (planned)
-  tests/smoke/  Smoke tests for the AWS toolchain
+project/        Mini-project: course registration system (see project/README.md)
+  app/          CDK app, Lambda code for stages 1–3, web UI, local server, tests
+  tools/        k6 load test, seed, verify
 seminar/        Seminar: observability demos
   logs/         Structured logs, Logs Insights, metric filter + alarm, local Jaeger
   alarms/       Metrics, dashboard, SLO-based alarm + SNS email, TTD/TTR measurement
