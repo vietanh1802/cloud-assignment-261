@@ -10,6 +10,8 @@ FUNCTIONS = {
     "stage3-receiver": "stage3.receiver.handler",
     "stage3-test-register": "stage3.receiver.test_handler",
     "stage3-admin-round": "stage3.admin_round.handler",
+    "stage3-admin-courses": "stage3.admin_courses.handler",
+    "stage3-admin-students": "stage3.admin_courses.students",
     "stage3-status": "stage3.status.handler",
     "stage3-worker": "stage3.worker.handler",
     "stage3-my-registrations": "stage3.me.handler",
@@ -34,6 +36,10 @@ ROUTES = [
     # Admin: cần token thuộc group admin (kiểm trong handler)
     ("GET", "/admin/round", "stage3-admin-round"),
     ("PUT", "/admin/round", "stage3-admin-round"),
+    ("GET", "/admin/courses", "stage3-admin-courses"),
+    ("POST", "/admin/courses", "stage3-admin-courses"),
+    ("PATCH", "/admin/courses", "stage3-admin-courses"),
+    ("GET", "/admin/courses/{courseId}/students", "stage3-admin-students"),
 ]
 
 
