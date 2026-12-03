@@ -5,8 +5,8 @@ Web app đăng ký môn học trên AWS, chạy ba thiết kế (Stage 1, 2, 3) 
 ```
 project/
   app/
-    infra/      CDK app: ProjectWeb, ProjectAuth, ProjectStage1/2/3, ProjectApi, ProjectWebFiles
-    services/   Lambda: common/, stage1/, stage2/, stage3/
+    infra/      CDK app: ProjectWeb, ProjectAuth, ProjectStage1/2/3, ProjectLab, ProjectApi, ProjectWebFiles
+    services/   Lambda: common/, stage1/, stage2/, stage3/, lab/
     web/        HTML tĩnh + Alpine.js + Tailwind (CDN)
     local/      server ở máy: chạy chính các handler với moto
     tests/      api/ (pytest gọi BASE_URL), e2e/ (Playwright)
@@ -79,3 +79,13 @@ Admin mở hoặc đóng đợt ở trang **Đợt đăng ký** (`GET·PUT /admi
 ## Route kiểm thử
 
 `POST /test/<stage>/register {requestId, studentId, courseId}` với `<stage>` là `stage1`, `stage2`, `stage3`: cho k6 và mô phỏng gửi `studentId` tuỳ ý mà không cần đăng nhập. Phải có header `x-test-key` đúng mã bí mật (sinh khi deploy, lưu trong Secrets Manager; lệnh lấy mã là output `TestKeyCommand` của ProjectAuth). Kèm `GET /test/<stage>/courses` và `GET /test/stage3/status/{requestId}`. Stage 3 dùng cùng hàm `accept()` với route sinh viên.
+
+## Demo Lab
+
+Trang **Demo Lab** (chỉ admin, stack `ProjectLab`, code [`services/lab/`](app/services/lab/)): chọn Stage 1/2/3 để xem sơ đồ kiến trúc và số liệu trực tiếp của stage đó, reset một stage, và bảng so sánh ba stage.
+
+- `GET /lab/state?stage=stage1|stage2|stage3`: số bản ghi đăng ký / sĩ số từng lớp, Registered, Rejected, Failed, Overbooking, độ dài hàng đợi (Stage 3). Registered và Overbooking đếm bản ghi `Registration` thật, không tin bộ đếm `enrolled`. Stage 3: Rejected đếm `Request` full/duplicate, Failed là số message trong DLQ. Bảng của Stage 1/2 không lưu kết quả từng yêu cầu, nên Rejected/Failed của hai stage này lấy từ kết quả mô phỏng (bản ghi `lab-<stage>` trong bảng `Config`).
+- `POST /lab/reset {stage}`: về 20 lớp × 50 chỗ, xoá đăng ký, request và kết quả mô phỏng của stage đó (Stage 3 xoá luôn lớp admin thêm và message trong hàng đợi). Không đụng đợt đăng ký.
+- `GET /lab/compare`: số liệu của cả ba stage.
+
+Stage 1 và Stage 2 có bảng riêng, chỉ đi qua route kiểm thử, nên dữ liệu demo không hiện ở trang sinh viên và các trang admin (đọc bảng Stage 3).

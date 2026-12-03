@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo Lab</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body class="bg-gray-50 text-gray-800">
+  <main class="max-w-4xl mx-auto p-4" x-data="lab()">
+    <h1 class="text-lg font-semibold mb-3">Demo Lab</h1>
+
+    <div class="flex flex-wrap gap-2 mb-3 text-sm">
+      <template x-for="[id, name] in STAGES" :key="id">
+        <button class="px-3 py-1 border rounded" :class="stage === id ? 'bg-gray-800 text-white' : 'bg-white'"
+                :data-testid="'lab-stage-' + id" @click="pick(id)" x-text="name"></button>
+      </template>
+    </div>
+
+    <div class="bg-white border p-4 text-sm mb-3">
+      <p class="mb-2" x-text="NOTES[stage]"></p>
+      <a :href="'img/' + stage + '.png'" target="_blank">
+        <img class="w-full max-h-96 object-contain" data-testid="lab-diagram" :src="'img/' + stage + '.png'" alt="Sơ đồ kiến trúc">
+      </a>
+    </div>
+
+    <div class="bg-white border p-4 text-sm mb-3 flex flex-wrap items-center gap-2" id="controls">
+      <button class="px-3 py-1 border rounded bg-white disabled:text-gray-300" data-testid="lab-reset"
+              :disabled="busy" @click="reset()">Reset về 20 lớp × 50 chỗ</button>
+      <span class="text-red-600" x-show="error" x-text="error"></span>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-3 text-sm" x-show="s">
+      <template x-for="[key, label] in METRICS.slice(1)" :key="key">
+        <div class="bg-white border p-3">
+          <div class="text-gray-500" x-text="label"></div>
+          <div class="text-xl font-semibold" :class="key === 'overbooking' && s?.overbooking ? 'text-red-600' : ''"
+               :data-testid="'lab-' + key" x-text="s?.[key]"></div>
+        </div>
+      </template>
+      <div class="bg-white border p-3" x-show="stage === 'stage3'" data-testid="lab-queue-box">
+        <div class="text-gray-500">Hàng đợi</div>
+        <div class="text-xl font-semibold" data-testid="lab-queue" x-text="s?.queue"></div>
+      </div>
+    </div>
+
+    <div class="bg-white border p-4 text-sm mb-3" x-show="s">
+      <div class="text-gray-500 mb-2">Số bản ghi đăng ký / sĩ số từng lớp</div>
+      <div class="grid grid-cols-4 sm:grid-cols-10 gap-1">
+        <template x-for="c in s?.courses || []" :key="c.courseId">
+          <div class="border px-1 py-1 text-center" :class="c.registered > c.capacity ? 'border-red-500 text-red-600' : ''">
+            <div class="text-xs text-gray-500" x-text="c.courseId"></div>
+            <div :data-testid="'lab-course-' + c.courseId" x-text="c.registered + '/' + c.capacity"></div>
+          </div>
+        </template>
+      </div>
+      <p class="text-xs text-gray-500 mt-2" x-show="stage !== 'stage3'">Rejected và Failed của Stage 1/2 lấy từ kết quả mô phỏng (bảng của stage không lưu).</p>
+    </div>
+
+    <div class="bg-white border p-4 text-sm overflow-x-auto">
+      <div class="text-gray-500 mb-2">So sánh ba stage</div>
+      <table class="w-full" data-testid="lab-compare">
+        <thead><tr class="text-left text-gray-500">
+          <th class="py-1"></th>
+          <template x-for="r in rows" :key="r.stage"><th class="py-1" x-text="r.stage.replace('stage', 'Stage ')"></th></template>
+        </tr></thead>
+        <tbody>
+          <template x-for="[key, label] in METRICS" :key="key">
+            <tr class="border-t">
+              <td class="py-1 text-gray-500" x-text="label"></td>
+              <template x-for="r in rows" :key="r.stage">
+                <td class="py-1" :class="key === 'overbooking' && r.overbooking ? 'text-red-600 font-semibold' : ''"
+                    :data-testid="'compare-' + r.stage + '-' + key" x-text="r[key]"></td>
+              </template>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </main>
+  <script>
+    const STAGES = [['stage1', 'Stage 1 – Naive'], ['stage2', 'Stage 2 – Atomic'], ['stage3', 'Stage 3 – Buffered']];
+    const NOTES = {
+      stage1: 'Đọc số chỗ rồi mới ghi, hai bước rời nhau: chạy song song thì lớp nhận quá sĩ số (Overbooking).',
+      stage2: 'Ghi nguyên tử thẳng vào bảng provisioned: burst vượt khả năng ghi của bảng, yêu cầu bị throttle (Failed).',
+      stage3: 'Nhận yêu cầu vào hàng đợi, N worker ghi nguyên tử: đúng sĩ số, không lỗi, đổi lại phải chờ kết quả.',
+    };
+    const METRICS = [['students', 'Sinh viên ảo'], ['registered', 'Registered'], ['rejected', 'Rejected'],
+                     ['failed', 'Failed'], ['overbooking', 'Overbooking']];
+
+    function lab() {
+      return {
+        stage: 'stage1', s: null, rows: [], busy: false, error: '',
+        init() {
+          this.load();
+          this.loadCompare();
+          setInterval(() => this.load(), 2000);
+          setInterval(() => this.loadCompare(), 5000);
+        },
+        pick(stage) {
+          this.stage = stage;
+          this.s = null;
+          this.load();
+        },
+        async load() {
+          const stage = this.stage;
+          try {
+            const s = await api('GET', '/lab/state?stage=' + stage);
+            if (stage === this.stage) this.s = s;
+            this.error = '';
+          } catch (e) {
+            this.error = 'Không tải được số liệu';
+          }
+        },
+        async loadCompare() {
+          try { this.rows = (await api('GET', '/lab/compare')).stages; } catch (e) {}
+        },
+        async reset() {
+          this.busy = true;
+          try {
+            await api('POST', '/lab/reset', { stage: this.stage });
+            await this.load();
+            await this.loadCompare();
+          } catch (e) {
+            this.error = 'Không reset được';
+          }
+          this.busy = false;
+        },
+      };
+    }
+  </script>
+</body>
+</html>

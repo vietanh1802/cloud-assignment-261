@@ -53,6 +53,7 @@ class NaiveOrAtomicStack(StageStack):
         self.functions = {}
         courses = self.table("Courses", "courseId", provisioned=(wcu, rcu))
         registrations = self.table("Registrations", "studentId", "courseId", provisioned=(wcu, rcu))
+        self.tables = {"COURSES": courses, "REGISTRATIONS": registrations}
         env = {"COURSES_TABLE": courses.table_name, "REGISTRATIONS_TABLE": registrations.table_name,
                "TEST_KEY": test_key}
 
@@ -74,13 +75,15 @@ class BufferedStack(StageStack):
         courses = self.table("Courses", "courseId")
         registrations = self.table("Registrations", "studentId", "courseId")
         requests = self.table("Requests", "requestId", ttl="ttl")
-        config = self.table("Config", "key")  # key="round": đợt đăng ký
+        config = self.table("Config", "key")  # key="round": đợt đăng ký, key="lab-<stage>": kết quả mô phỏng
+        self.tables = {"COURSES": courses, "REGISTRATIONS": registrations, "REQUESTS": requests, "CONFIG": config}
 
         dlq = sqs.Queue(self, "Dlq", queue_name="project-stage3-dlq", retention_period=Duration.days(4))
         queue = sqs.Queue(
             self, "Queue", queue_name="project-stage3-register",
             visibility_timeout=Duration.seconds(180),  # >= 6 × timeout của worker
             dead_letter_queue=sqs.DeadLetterQueue(queue=dlq, max_receive_count=5))
+        self.queue, self.dlq = queue, dlq
         env = {"COURSES_TABLE": courses.table_name, "REGISTRATIONS_TABLE": registrations.table_name,
                "REQUESTS_TABLE": requests.table_name, "QUEUE_URL": queue.queue_url, "TEST_KEY": test_key,
                "CONFIG_TABLE": config.table_name}

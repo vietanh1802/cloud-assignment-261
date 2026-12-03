@@ -157,3 +157,14 @@ def expect_login_page(page):
         expect(page).to_have_url(re.compile(r"amazoncognito\.com"))
     else:
         expect(page.get_by_test_id("login-submit")).to_be_visible()
+
+
+def lab_state(base_url, stage):
+    r = requests.get(f"{base_url}/lab/state?stage={stage}", headers=headers_of("admin"))
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def lab_reset(base_url, stage):
+    r = requests.post(f"{base_url}/lab/reset", json={"stage": stage}, headers=headers_of("admin"))
+    assert r.status_code == 200, r.text

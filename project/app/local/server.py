@@ -37,7 +37,7 @@ from moto.core.botocore_stubber import BotocoreStubber  # noqa: E402
 
 from routes import FUNCTIONS, ROUTES, needs_login, stage_of  # noqa: E402
 
-PACKAGES = ("common", "stage1", "stage2", "stage3")
+PACKAGES = ("common", "stage1", "stage2", "stage3", "lab")
 
 # moto không an toàn khi nhiều luồng cùng gọi (mất message SQS, lỗi "changed size during iteration"):
 # cho mọi lời gọi AWS chạy lần lượt, như một dịch vụ ngoài trả lời từng request.
@@ -74,6 +74,9 @@ def create_resources():
         "RedrivePolicy": json.dumps({"deadLetterTargetArn": dlq_arn, "maxReceiveCount": "5"})})["QueueUrl"]
     envs["stage3"].update(REQUESTS_TABLE=table("stage3-requests", "requestId"), QUEUE_URL=queue,
                           CONFIG_TABLE=table("stage3-config", "key"))
+    # Demo Lab đọc bảng của cả ba stage: STAGE1_COURSES_TABLE, ..., STAGE3_QUEUE_URL
+    envs["lab"] = {f"{s.upper()}_{k}": v for s, e in envs.items() for k, v in e.items()}
+    envs["lab"].update(STAGE3_DLQ_URL=dlq, LAB_TABLE=envs["stage3"]["CONFIG_TABLE"])
     for env in envs.values():
         env["TEST_KEY"] = os.environ.get("TEST_KEY", "local")
     return envs
@@ -220,13 +223,14 @@ def main():
 
     mock_aws().start()
     envs = create_resources()
-    for env in envs.values():
-        load("common.seed.reset", env)()
+    for stage in ("stage1", "stage2", "stage3"):
+        load("common.seed.reset", envs[stage])()
     functions = {name: load(handler, envs[stage_of(name)]) for name, handler in FUNCTIONS.items()}
     for _ in range(args.n):
         threading.Thread(target=run_worker, args=(functions["stage3-worker"], envs["stage3"]["QUEUE_URL"]),
                          daemon=True).start()
 
+    ThreadingHTTPServer.request_queue_size = 128  # burst nhiều kết nối cùng lúc (mặc định 5 thì bị từ chối)
     api = ThreadingHTTPServer(("127.0.0.1", args.port), make_api(compile_routes(functions)))
     web = ThreadingHTTPServer(("127.0.0.1", args.web_port), make_web(f"http://127.0.0.1:{args.port}"))
     threading.Thread(target=web.serve_forever, daemon=True).start()

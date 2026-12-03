@@ -10,6 +10,7 @@ from aws_cdk import App, Environment, Tags
 
 from api import ApiStack
 from auth import AuthStack
+from lab import LabStack
 from stages import BufferedStack, NaiveOrAtomicStack
 from web import WebFilesStack, WebStack
 
@@ -18,14 +19,15 @@ ctx = app.node.try_get_context
 env = Environment(account=os.environ.get("CDK_DEFAULT_ACCOUNT"), region="us-east-1")
 wcu, rcu = int(ctx("wcu") or 25), int(ctx("rcu") or 25)
 
-# Thứ tự: Web -> Auth (callback là domain CloudFront, mã kiểm thử) -> Stage 1/2/3 -> Api -> WebFiles (config.js)
+# Thứ tự: Web -> Auth (callback là domain CloudFront, mã kiểm thử) -> Stage 1/2/3 -> Lab -> Api -> WebFiles (config.js)
 web = WebStack(app, "ProjectWeb", env=env)
 auth = AuthStack(app, "ProjectAuth", web_url=web.url, env=env)
 key = auth.test_key
 stage1 = NaiveOrAtomicStack(app, "ProjectStage1", stage="stage1", wcu=wcu, rcu=rcu, test_key=key, env=env)
 stage2 = NaiveOrAtomicStack(app, "ProjectStage2", stage="stage2", wcu=wcu, rcu=rcu, test_key=key, env=env)
 stage3 = BufferedStack(app, "ProjectStage3", n=int(ctx("n") or 5), test_key=key, env=env)
-api = ApiStack(app, "ProjectApi", functions={**stage1.functions, **stage2.functions, **stage3.functions},
+lab = LabStack(app, "ProjectLab", stages={"stage1": stage1, "stage2": stage2, "stage3": stage3}, env=env)
+api = ApiStack(app, "ProjectApi", functions={**stage1.functions, **stage2.functions, **stage3.functions, **lab.functions},
                web_url=web.url, auth=auth, env=env)
 WebFilesStack(app, "ProjectWebFiles", web=web, api_url=api.api.url, auth=auth, env=env)
 

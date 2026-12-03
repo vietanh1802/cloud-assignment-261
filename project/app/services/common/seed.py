@@ -31,9 +31,10 @@ def clear(table, keys):
         kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
 
 
-def reset(capacity=50):
-    clear(REGISTRATIONS, ["studentId", "courseId"])
-    if REQUESTS:
-        clear(REQUESTS, ["requestId"])
+def reset(capacity=50, courses=COURSES, registrations=REGISTRATIONS, requests=REQUESTS):
+    clear(registrations, ["studentId", "courseId"])
+    if requests:
+        clear(requests, ["requestId"])
+    clear(courses, ["courseId"])  # cả lớp admin thêm, về đúng 20 lớp
     for item in course_items(capacity):
-        ddb.put_item(TableName=COURSES, Item=item)
+        ddb.put_item(TableName=courses, Item=item)
