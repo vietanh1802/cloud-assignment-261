@@ -10,6 +10,7 @@ from aws_cdk import App, Environment, Tags
 
 from api import ApiStack
 from stages import BufferedStack, NaiveOrAtomicStack
+from web import WebFilesStack, WebStack
 
 app = App()
 ctx = app.node.try_get_context
@@ -19,7 +20,10 @@ wcu, rcu = int(ctx("wcu") or 25), int(ctx("rcu") or 25)
 stage1 = NaiveOrAtomicStack(app, "ProjectStage1", stage="stage1", wcu=wcu, rcu=rcu, env=env)
 stage2 = NaiveOrAtomicStack(app, "ProjectStage2", stage="stage2", wcu=wcu, rcu=rcu, env=env)
 stage3 = BufferedStack(app, "ProjectStage3", n=int(ctx("n") or 5), env=env)
-ApiStack(app, "ProjectApi", functions={**stage1.functions, **stage2.functions, **stage3.functions}, env=env)
+web = WebStack(app, "ProjectWeb", env=env)
+api = ApiStack(app, "ProjectApi", functions={**stage1.functions, **stage2.functions, **stage3.functions},
+               web_url=web.url, env=env)
+WebFilesStack(app, "ProjectWebFiles", web=web, api_url=api.api.url, env=env)
 
 Tags.of(app).add("Project", "cloud-261-project")
 app.synth()

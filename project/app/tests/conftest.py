@@ -1,5 +1,3 @@
-import base64
-import json
 import os
 import socket
 import subprocess
@@ -10,6 +8,8 @@ from pathlib import Path
 
 import pytest
 import requests
+
+from helpers import fake_token
 
 APP = Path(__file__).resolve().parents[1]
 
@@ -53,13 +53,6 @@ def base_url(local_server):
 @pytest.fixture(scope="session")
 def web_url(local_server):
     return local_server[1]
-
-
-def fake_token(username, groups=()):
-    """Token giả cho server ở máy: JWT không ký, server chỉ đọc claims."""
-    enc = lambda d: base64.urlsafe_b64encode(json.dumps(d).encode()).rstrip(b"=").decode()
-    claims = {"sub": username, "cognito:username": username, "cognito:groups": list(groups)}
-    return f"{enc({'alg': 'none'})}.{enc(claims)}."
 
 
 @pytest.fixture

@@ -5,7 +5,7 @@ Web app đăng ký môn học trên AWS, chạy ba thiết kế (Stage 1, 2, 3) 
 ```
 project/
   app/
-    infra/      CDK app: ProjectStage1, ProjectStage2, ProjectStage3, ProjectApi
+    infra/      CDK app: ProjectStage1/2/3, ProjectWeb, ProjectApi, ProjectWebFiles
     services/   Lambda: common/, stage1/, stage2/, stage3/
     web/        HTML tĩnh + Alpine.js + Tailwind (CDN)
     local/      server ở máy: chạy chính các handler với moto
@@ -38,7 +38,7 @@ python app/local/server.py           # API http://127.0.0.1:8000, web http://127
 ```powershell
 cd project
 pytest app/tests                     # tự bật server ở máy
-$env:BASE_URL = "<ApiUrl>"; $env:WEB_URL = "<link web>"; pytest app/tests   # chạy trên link thật
+$env:BASE_URL = "<ApiUrl>"; $env:WEB_URL = "<WebUrl>"; pytest app/tests   # chạy trên link thật
 ```
 
 ## Deploy
@@ -48,6 +48,6 @@ Cần Node.js và AWS CLI đã đăng nhập, region `us-east-1`.
 ```powershell
 cd project/app/infra
 npx aws-cdk@2 synth
-npx aws-cdk@2 deploy --all
+npx aws-cdk@2 deploy --all      # in ra ApiUrl (ProjectApi) và WebUrl (ProjectWeb, link CloudFront)
 npx aws-cdk@2 destroy --all
 ```

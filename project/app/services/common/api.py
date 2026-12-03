@@ -27,7 +27,18 @@ def fields(event, *names):
 
 
 def claims(event):
-    return event.get("requestContext", {}).get("authorizer", {}).get("jwt", {}).get("claims", {})
+    c = event.get("requestContext", {}).get("authorizer", {}).get("jwt", {}).get("claims")
+    return c if c is not None else unverified_claims(event)
+
+
+def unverified_claims(event):
+    """Tạm thời khi route chưa gắn JWT authorizer: đọc payload token mà không kiểm chữ ký.
+    Web tự sinh token cho MSSV ngẫu nhiên. Có đăng nhập Cognito thì bỏ hàm này."""
+    try:
+        payload = (event.get("headers") or {}).get("authorization", "").split()[1].split(".")[1]
+        return json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    except (IndexError, ValueError):
+        return {}
 
 
 def student_id(event):

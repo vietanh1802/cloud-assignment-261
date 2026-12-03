@@ -8,12 +8,12 @@ from routes import ROUTES
 
 
 class ApiStack(Stack):
-    def __init__(self, scope, construct_id, *, functions, **kwargs):
+    def __init__(self, scope, construct_id, *, functions, web_url, **kwargs):
         super().__init__(scope, construct_id, **kwargs)
         self.api = apigw.HttpApi(
             self, "Api", api_name="project-api",
             cors_preflight=apigw.CorsPreflightOptions(
-                allow_origins=["*"], allow_headers=["content-type", "authorization"],
+                allow_origins=[web_url], allow_headers=["content-type", "authorization"],
                 allow_methods=[apigw.CorsHttpMethod.ANY]))
         integrations = {}
         for method, path, name in ROUTES:

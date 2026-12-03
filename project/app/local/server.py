@@ -17,6 +17,7 @@ import os
 import re
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
@@ -30,10 +31,24 @@ os.environ.pop("AWS_ENDPOINT_URL", None)
 
 import boto3  # noqa: E402
 from moto import mock_aws  # noqa: E402
+from moto.core.botocore_stubber import BotocoreStubber  # noqa: E402
 
 from routes import FUNCTIONS, ROUTES, stage_of  # noqa: E402
 
 PACKAGES = ("common", "stage1", "stage2", "stage3")
+
+# moto không an toàn khi nhiều luồng cùng gọi (mất message SQS, lỗi "changed size during iteration"):
+# cho mọi lời gọi AWS chạy lần lượt, như một dịch vụ ngoài trả lời từng request.
+_moto_lock = threading.RLock()
+_process_request = BotocoreStubber.process_request
+
+
+def _serial_process_request(self, request):
+    with _moto_lock:
+        return _process_request(self, request)
+
+
+BotocoreStubber.process_request = _serial_process_request
 
 
 def create_resources():
@@ -79,9 +94,11 @@ def load(handler, env):
 def run_worker(fn, queue_url):
     sqs = boto3.client("sqs")
     while True:
-        msgs = sqs.receive_message(QueueUrl=queue_url, MaxNumberOfMessages=10, WaitTimeSeconds=1,
+        # Không long poll: lời gọi giữ khoá của moto suốt thời gian chờ.
+        msgs = sqs.receive_message(QueueUrl=queue_url, MaxNumberOfMessages=10, WaitTimeSeconds=0,
                                    AttributeNames=["All"]).get("Messages", [])
         if not msgs:
+            time.sleep(0.1)
             continue
         records = [{"messageId": m["MessageId"], "receiptHandle": m["ReceiptHandle"], "body": m["Body"],
                     "attributes": m.get("Attributes", {})} for m in msgs]
