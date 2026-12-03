@@ -48,12 +48,13 @@ class StageStack(Stack):
 class NaiveOrAtomicStack(StageStack):
     """Stage 1 và Stage 2: Lambda ghi thẳng vào bảng provisioned."""
 
-    def __init__(self, scope, construct_id, *, stage, wcu, rcu, **kwargs):
+    def __init__(self, scope, construct_id, *, stage, wcu, rcu, test_key, **kwargs):
         super().__init__(scope, construct_id, **kwargs)
         self.functions = {}
         courses = self.table("Courses", "courseId", provisioned=(wcu, rcu))
         registrations = self.table("Registrations", "studentId", "courseId", provisioned=(wcu, rcu))
-        env = {"COURSES_TABLE": courses.table_name, "REGISTRATIONS_TABLE": registrations.table_name}
+        env = {"COURSES_TABLE": courses.table_name, "REGISTRATIONS_TABLE": registrations.table_name,
+               "TEST_KEY": test_key}
 
         courses.grant_read_data(self.function(f"{stage}-courses", env))
         register = self.function(f"{stage}-register", env)
@@ -67,7 +68,7 @@ class NaiveOrAtomicStack(StageStack):
 class BufferedStack(StageStack):
     """Stage 3: receiver -> SQS -> worker (tối đa N) -> transaction. Bảng on-demand."""
 
-    def __init__(self, scope, construct_id, *, n, **kwargs):
+    def __init__(self, scope, construct_id, *, n, test_key, **kwargs):
         super().__init__(scope, construct_id, **kwargs)
         self.functions = {}
         courses = self.table("Courses", "courseId")
@@ -80,13 +81,14 @@ class BufferedStack(StageStack):
             visibility_timeout=Duration.seconds(180),  # >= 6 × timeout của worker
             dead_letter_queue=sqs.DeadLetterQueue(queue=dlq, max_receive_count=5))
         env = {"COURSES_TABLE": courses.table_name, "REGISTRATIONS_TABLE": registrations.table_name,
-               "REQUESTS_TABLE": requests.table_name, "QUEUE_URL": queue.queue_url}
+               "REQUESTS_TABLE": requests.table_name, "QUEUE_URL": queue.queue_url, "TEST_KEY": test_key}
 
         courses.grant_read_data(self.function("stage3-courses", env))
-        receiver = self.function("stage3-receiver", env)
-        courses.grant_read_data(receiver)
-        requests.grant_read_write_data(receiver)
-        queue.grant_send_messages(receiver)
+        for name in ("stage3-receiver", "stage3-test-register"):  # route sinh viên và route kiểm thử
+            receiver = self.function(name, env)
+            courses.grant_read_data(receiver)
+            requests.grant_read_write_data(receiver)
+            queue.grant_send_messages(receiver)
         requests.grant_read_data(self.function("stage3-status", env))
         worker = self.function("stage3-worker", env, timeout=30)
         for t in (courses, registrations, requests):

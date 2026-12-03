@@ -3,13 +3,12 @@ import socket
 import subprocess
 import sys
 import time
-import uuid
 from pathlib import Path
 
 import pytest
 import requests
 
-from helpers import fake_token
+from helpers import headers_of, new_student
 
 APP = Path(__file__).resolve().parents[1]
 
@@ -57,5 +56,5 @@ def web_url(local_server):
 
 @pytest.fixture
 def student():
-    sid = "S" + uuid.uuid4().hex[:8]
-    return {"id": sid, "headers": {"Authorization": "Bearer " + fake_token(sid)}}
+    sid = new_student()
+    return {"id": sid, "headers": headers_of(sid)}

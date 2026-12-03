@@ -13,7 +13,7 @@ import time
 
 from botocore.exceptions import ClientError
 
-from common.api import BadRequest, fields, response
+from common.api import FORBIDDEN, BadRequest, fields, has_test_key, response
 from common.aws import COURSES, REGISTRATIONS, ddb
 
 CONFLICT_RETRIES = 5  # nhiều request cùng sửa một lớp -> TransactionConflict, thử lại có jitter
@@ -22,6 +22,8 @@ THROTTLE_CODES = {"ThrottlingError", "ProvisionedThroughputExceeded", "Provision
 
 
 def handler(event, context):
+    if not has_test_key(event):
+        return FORBIDDEN
     try:
         request_id, student_id, course_id = fields(event, "requestId", "studentId", "courseId")
     except BadRequest as e:

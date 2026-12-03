@@ -1,10 +1,11 @@
 // Giả lập "mở đăng ký": STUDENTS sinh viên ảo bấm đăng ký đều trong DURATION.
 //
-//   k6 run -e BASE_URL=http://127.0.0.1:8000 -e STUDENTS=5000 k6/register.js
+//   k6 run -e BASE_URL=<ApiUrl>test/stage3 -e TEST_KEY=<mã> -e STUDENTS=5000 k6/register.js
 //
+// BASE_URL là route kiểm thử của một stage (/test/stage1|stage2|stage3), TEST_KEY là mã bí mật của route đó.
 // Mỗi sinh viên chọn ngẫu nhiên 1 lớp, gửi POST /register với requestId ngẫu nhiên.
 // Nếu API trả "processing" (Stage 3) thì hỏi GET /status/{requestId} tới khi có kết quả.
-// Hợp đồng API: project/CONTRACT.md. Status: ok | full | duplicate | processing.
+// Status: ok | full | duplicate | processing.
 // Một phần sinh viên bấm 2 lần cùng lúc (cùng requestId) để thử idempotency.
 
 import http from 'k6/http';
@@ -12,7 +13,8 @@ import exec from 'k6/execution';
 import { sleep } from 'k6';
 import { Counter, Rate, Trend } from 'k6/metrics';
 
-const BASE_URL = (__ENV.BASE_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+const BASE_URL = (__ENV.BASE_URL || 'http://127.0.0.1:8000/test/stage3').replace(/\/+$/, '');
+const TEST_KEY = __ENV.TEST_KEY || 'local';
 const STUDENTS = parseInt(__ENV.STUDENTS || '1000', 10);
 const DURATION = __ENV.DURATION || '10s';
 const DOUBLE_CLICK = parseFloat(__ENV.DOUBLE_CLICK || '0.1'); // tỉ lệ sinh viên bấm 2 lần
@@ -52,7 +54,7 @@ const outcome = {
 // Bấm 2 lần: sinh viên thấy kết quả "tốt nhất" trong 2 response (ok > processing > duplicate > full > lỗi).
 const PRIORITY = ['ok', 'processing', 'duplicate', 'full'];
 
-const JSON_HEADERS = { 'Content-Type': 'application/json' };
+const JSON_HEADERS = { 'Content-Type': 'application/json', 'x-test-key': TEST_KEY };
 
 function uuidv4() {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {

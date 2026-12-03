@@ -5,7 +5,7 @@ Web app đăng ký môn học trên AWS, chạy ba thiết kế (Stage 1, 2, 3) 
 ```
 project/
   app/
-    infra/      CDK app: ProjectStage1/2/3, ProjectWeb, ProjectApi, ProjectWebFiles
+    infra/      CDK app: ProjectWeb, ProjectAuth, ProjectStage1/2/3, ProjectApi, ProjectWebFiles
     services/   Lambda: common/, stage1/, stage2/, stage3/
     web/        HTML tĩnh + Alpine.js + Tailwind (CDN)
     local/      server ở máy: chạy chính các handler với moto
@@ -33,12 +33,21 @@ python -m playwright install chromium
 python app/local/server.py           # API http://127.0.0.1:8000, web http://127.0.0.1:8001
 ```
 
+Ở máy không có Cognito: trang đăng nhập giả lập cho nhập MSSV bất kỳ hoặc chọn tài khoản demo (`admin` có quyền admin).
+
 ## Test
 
 ```powershell
 cd project
 pytest app/tests                     # tự bật server ở máy
-$env:BASE_URL = "<ApiUrl>"; $env:WEB_URL = "<WebUrl>"; pytest app/tests   # chạy trên link thật
+```
+
+Chạy trên link thật: lấy `ApiUrl`, `WebUrl`, `ClientId` và mã kiểm thử từ output deploy.
+
+```powershell
+$env:BASE_URL = "<ApiUrl>"; $env:WEB_URL = "<WebUrl>"; $env:CLIENT_ID = "<ClientId>"
+$env:TEST_KEY = <chạy lệnh TestKeyCommand trong output của ProjectAuth>
+pytest app/tests
 ```
 
 ## Deploy
@@ -48,6 +57,21 @@ Cần Node.js và AWS CLI đã đăng nhập, region `us-east-1`.
 ```powershell
 cd project/app/infra
 npx aws-cdk@2 synth
-npx aws-cdk@2 deploy --all      # in ra ApiUrl (ProjectApi) và WebUrl (ProjectWeb, link CloudFront)
+npx aws-cdk@2 deploy --all      # in ra WebUrl (link CloudFront), ApiUrl, ClientId, TestKeyCommand
 npx aws-cdk@2 destroy --all
 ```
+
+## Tài khoản demo
+
+Cognito tắt tự đăng ký. Deploy xong có sẵn 4 tài khoản, đăng nhập ở `WebUrl` (Hosted UI):
+
+| Tài khoản | Mật khẩu | Vai trò |
+|---|---|---|
+| `sv001`, `sv002`, `sv003` | `Demo@2026` | Sinh viên (MSSV = tên tài khoản) |
+| `admin` | `Admin@2026` | Phòng đào tạo, group `admin` |
+
+Mật khẩu đặt trong [`infra/auth.py`](app/infra/auth.py).
+
+## Route kiểm thử
+
+`POST /test/<stage>/register {requestId, studentId, courseId}` với `<stage>` là `stage1`, `stage2`, `stage3`: cho k6 và mô phỏng gửi `studentId` tuỳ ý mà không cần đăng nhập. Phải có header `x-test-key` đúng mã bí mật (sinh khi deploy, lưu trong Secrets Manager; lệnh lấy mã là output `TestKeyCommand` của ProjectAuth). Kèm `GET /test/<stage>/courses` và `GET /test/stage3/status/{requestId}`. Stage 3 dùng cùng hàm `accept()` với route sinh viên.

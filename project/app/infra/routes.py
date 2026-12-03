@@ -8,20 +8,30 @@ FUNCTIONS = {
     "stage2-register": "stage2.register.handler",
     "stage3-courses": "common.courses.handler",
     "stage3-receiver": "stage3.receiver.handler",
+    "stage3-test-register": "stage3.receiver.test_handler",
     "stage3-status": "stage3.status.handler",
     "stage3-worker": "stage3.worker.handler",
 }
 
-# Stage 3 là hệ thống chính nên nằm ở gốc; Stage 1, 2 dưới /stage1, /stage2.
+# Route sinh viên (Stage 3, hệ thống chính) ở gốc, cần token Cognito.
+# Route kiểm thử /test/<stage>/... cho k6 và mô phỏng: studentId trong body, POST cần mã bí mật (header x-test-key).
 ROUTES = [
-    ("GET", "/stage1/courses", "stage1-courses"),
-    ("POST", "/stage1/register", "stage1-register"),
-    ("GET", "/stage2/courses", "stage2-courses"),
-    ("POST", "/stage2/register", "stage2-register"),
     ("GET", "/courses", "stage3-courses"),
     ("POST", "/register", "stage3-receiver"),
     ("GET", "/status/{requestId}", "stage3-status"),
+    ("GET", "/test/stage1/courses", "stage1-courses"),
+    ("POST", "/test/stage1/register", "stage1-register"),
+    ("GET", "/test/stage2/courses", "stage2-courses"),
+    ("POST", "/test/stage2/register", "stage2-register"),
+    ("GET", "/test/stage3/courses", "stage3-courses"),
+    ("POST", "/test/stage3/register", "stage3-test-register"),
+    ("GET", "/test/stage3/status/{requestId}", "stage3-status"),
 ]
+
+
+def needs_login(path):
+    """Mọi route cần token Cognito (JWT authorizer), trừ route kiểm thử /test/... (mã bí mật trong handler)."""
+    return not path.startswith("/test/")
 
 
 def stage_of(function):

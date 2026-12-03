@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đăng nhập</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="config.js"></script>
+  <script src="js/api.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body class="bg-gray-50 text-gray-800">
+  <!-- Chỉ dùng ở máy (không có Cognito): token không ký, server ở máy chấp nhận. Trên AWS chuyển sang Hosted UI. -->
+  <main class="max-w-sm mx-auto p-4 mt-10" x-data="{ user: '' }">
+    <h1 class="text-lg font-semibold mb-1">Đăng nhập</h1>
+    <p class="text-sm text-gray-500 mb-4">Giả lập ở máy: nhập MSSV bất kỳ hoặc chọn tài khoản demo.</p>
+    <form class="flex gap-2 mb-4" @submit.prevent="fakeLogin(user)">
+      <input class="border rounded px-2 py-1 flex-1 min-w-0" placeholder="MSSV" data-testid="login-username" x-model="user">
+      <button class="px-3 py-1 border rounded bg-gray-800 text-white" data-testid="login-submit">Đăng nhập</button>
+    </form>
+    <div class="flex flex-wrap gap-2 text-sm">
+      <template x-for="u in ['sv001', 'sv002', 'sv003', 'admin']" :key="u">
+        <button class="px-3 py-1 border rounded bg-white" :data-testid="'login-' + u" x-text="u" @click="fakeLogin(u)"></button>
+      </template>
+    </div>
+  </main>
+  <script>
+    if (COGNITO) login();
+
+    function fakeLogin(user) {
+      if (!user) return;
+      const b64 = s => btoa(unescape(encodeURIComponent(s))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+      const c = { sub: user, 'cognito:username': user, 'cognito:groups': user === 'admin' ? ['admin'] : [],
+                  exp: Math.floor(Date.now() / 1000) + 86400 };
+      localStorage.setItem('token', b64('{"alg":"none"}') + '.' + b64(JSON.stringify(c)) + '.');
+      location.href = 'index.html';
+    }
+  </script>
+</body>
+</html>

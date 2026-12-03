@@ -4,11 +4,13 @@ Cố ý để lộ lỗi: hai request cùng đọc `enrolled = 49` đều thấy
 rồi cùng ghi `enrolled = 50`. Lớp có 51 bản ghi đăng ký nhưng bộ đếm vẫn báo 50 (mất cập nhật).
 """
 
-from common.api import BadRequest, fields, response
+from common.api import FORBIDDEN, BadRequest, fields, has_test_key, response
 from common.aws import COURSES, REGISTRATIONS, ddb, now
 
 
 def handler(event, context):
+    if not has_test_key(event):
+        return FORBIDDEN
     try:
         request_id, student_id, course_id = fields(event, "requestId", "studentId", "courseId")
     except BadRequest as e:

@@ -2,13 +2,13 @@ import uuid
 
 from playwright.sync_api import expect
 
-from helpers import courses, fill, open_course, register, remaining, wait_result
+from helpers import courses, fill, login, open_course, register_by_key, remaining, wait_result
 
 
 def test_register_shows_processing_then_registered_and_remaining_drops(page, web_url, base_url):
     course = open_course(base_url)
     before = remaining(base_url, course)
-    page.goto(web_url)
+    login(page, web_url)
     expect(page.get_by_test_id(f"remaining-{course}")).to_contain_text(str(before))
     page.get_by_test_id(f"register-{course}").click()
     expect(page.get_by_test_id(f"status-{course}")).to_have_text("Đang xử lý")
@@ -18,14 +18,14 @@ def test_register_shows_processing_then_registered_and_remaining_drops(page, web
 
 def test_register_on_full_course_shows_full(page, web_url, base_url):
     fill(base_url, "C20")
-    page.goto(web_url)
+    login(page, web_url)
     expect(page.get_by_test_id("remaining-C20")).to_have_text("0/50")
     page.get_by_test_id("register-C20").click()
     expect(page.get_by_test_id("status-C20")).to_have_text("Lớp đầy", timeout=30000)
 
 
 def test_search_by_name_or_code(page, web_url):
-    page.goto(web_url)
+    login(page, web_url)
     page.get_by_test_id("search").fill("mạng máy")
     expect(page.get_by_test_id("course-row")).to_have_count(1)
     expect(page.get_by_test_id("course-row")).to_contain_text("C03")
@@ -35,7 +35,7 @@ def test_search_by_name_or_code(page, web_url):
 
 def test_filter_only_courses_with_seats(page, web_url, base_url):
     fill(base_url, "C20")
-    page.goto(web_url)
+    login(page, web_url)
     expect(page.get_by_test_id("course-row")).to_have_count(20)
     page.get_by_test_id("only-open").check()
     expect(page.get_by_test_id("remaining-C20")).to_have_count(0)
@@ -46,15 +46,15 @@ def test_filter_only_courses_with_seats(page, web_url, base_url):
 def test_remaining_updates_without_reload(page, web_url, base_url):
     course = open_course(base_url)
     before = remaining(base_url, course)
-    page.goto(web_url)
+    login(page, web_url)
     expect(page.get_by_test_id(f"remaining-{course}")).to_have_text(f"{before}/50")
-    assert wait_result(base_url, register(base_url, "S" + uuid.uuid4().hex[:8], course)) == "ok"
+    assert wait_result(base_url, register_by_key(base_url, "S" + uuid.uuid4().hex[:8], course)) == "ok"
     expect(page.get_by_test_id(f"remaining-{course}")).to_have_text(f"{before - 1}/50", timeout=10000)
 
 
 def test_catalog_fits_phone_screen(phone, web_url, base_url):
     course = open_course(base_url)
-    phone.goto(web_url)
+    login(phone, web_url)
     expect(phone.get_by_test_id(f"register-{course}")).to_be_visible()
     assert phone.evaluate("document.documentElement.scrollWidth") <= 375
     phone.get_by_test_id(f"register-{course}").tap()

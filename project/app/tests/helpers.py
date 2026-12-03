@@ -1,12 +1,25 @@
-"""Gọi API Stage 3 như sinh viên (dùng chung cho test API và Playwright)."""
+"""Gọi API Stage 3 (dùng chung cho test API và Playwright).
+
+Ở máy: token giả (JWT không ký), mã kiểm thử "local".
+Trên AWS: đặt CLIENT_ID (app client Cognito) để lấy token thật của tài khoản demo, TEST_KEY = mã kiểm thử.
+"""
 
 import base64
+import functools
 import json
+import os
+import re
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 import requests
+from playwright.sync_api import expect
+
+TEST_KEY = os.environ.get("TEST_KEY", "local")
+CLIENT_ID = os.environ.get("CLIENT_ID")
+# Giống infra/auth.py
+DEMO_USERS = {"sv001": "Demo@2026", "sv002": "Demo@2026", "sv003": "Demo@2026", "admin": "Admin@2026"}
 
 
 def fake_token(username, groups=()):
@@ -16,11 +29,28 @@ def fake_token(username, groups=()):
     return f"{enc({'alg': 'none'})}.{enc(claims)}."
 
 
+@functools.lru_cache
+def token_of(username):
+    if not CLIENT_ID:
+        return fake_token(username, ["admin"] if username == "admin" else [])
+    import boto3
+    r = boto3.client("cognito-idp", region_name="us-east-1").initiate_auth(
+        ClientId=CLIENT_ID, AuthFlow="USER_PASSWORD_AUTH",
+        AuthParameters={"USERNAME": username, "PASSWORD": DEMO_USERS[username]})
+    return r["AuthenticationResult"]["IdToken"]
+
+
+def new_student(i=0):
+    """Ở máy: MSSV ngẫu nhiên. Trên AWS chỉ có tài khoản demo sv001..sv003."""
+    return f"sv00{i + 1}" if CLIENT_ID else "S" + uuid.uuid4().hex[:8]
+
+
 def headers_of(sid):
-    return {"Authorization": "Bearer " + fake_token(sid)}
+    return {"Authorization": "Bearer " + token_of(sid)}
 
 
 def register(base_url, sid, course_id, request_id=None):
+    """Đăng ký qua route sinh viên (studentId lấy từ token)."""
     request_id = request_id or str(uuid.uuid4())
     r = requests.post(f"{base_url}/register", json={"requestId": request_id, "courseId": course_id},
                       headers=headers_of(sid))
@@ -28,18 +58,27 @@ def register(base_url, sid, course_id, request_id=None):
     return request_id
 
 
+def register_by_key(base_url, sid, course_id, stage="stage3", request_id=None):
+    """Đăng ký qua route kiểm thử: studentId tuỳ ý, dùng để tạo tải hoặc lấp đầy lớp."""
+    request_id = request_id or str(uuid.uuid4())
+    r = requests.post(f"{base_url}/test/{stage}/register", headers={"x-test-key": TEST_KEY},
+                      json={"requestId": request_id, "studentId": sid, "courseId": course_id})
+    assert r.status_code in (200, 202), r.text
+    return request_id
+
+
 def wait_result(base_url, request_id, timeout=30):
     deadline = time.time() + timeout
     while time.time() < deadline:
-        r = requests.get(f"{base_url}/status/{request_id}")
+        r = requests.get(f"{base_url}/test/stage3/status/{request_id}")
         if r.status_code == 200 and r.json()["status"] != "processing":
             return r.json()["status"]
         time.sleep(0.3)
     return "processing"
 
 
-def courses(base_url):
-    return {c["courseId"]: c for c in requests.get(f"{base_url}/courses").json()["courses"]}
+def courses(base_url, stage="stage3"):
+    return {c["courseId"]: c for c in requests.get(f"{base_url}/test/{stage}/courses").json()["courses"]}
 
 
 def remaining(base_url, course_id):
@@ -53,8 +92,30 @@ def open_course(base_url, exclude=("C20",)):
 
 
 def fill(base_url, course_id):
-    """Đăng ký đủ số chỗ còn lại của lớp bằng sinh viên ngẫu nhiên."""
+    """Đăng ký đủ số chỗ còn lại của lớp bằng sinh viên ngẫu nhiên (route kiểm thử)."""
     def one(_):
-        return wait_result(base_url, register(base_url, "S" + uuid.uuid4().hex[:8], course_id))
+        return wait_result(base_url, register_by_key(base_url, "S" + uuid.uuid4().hex[:8], course_id))
     with ThreadPoolExecutor(10) as pool:
         return list(pool.map(one, range(remaining(base_url, course_id))))
+
+
+def login(page, web_url, user=None):
+    """Đăng nhập trên web. Ở máy: trang giả lập, MSSV ngẫu nhiên. Trên AWS: Hosted UI, tài khoản demo."""
+    user = user or new_student()
+    page.goto(web_url)
+    if CLIENT_ID:
+        page.locator("input[name=username]:visible").fill(user)
+        page.locator("input[name=password]:visible").fill(DEMO_USERS[user])
+        page.locator("input[name=signInSubmitButton]:visible").click()
+    else:
+        page.get_by_test_id("login-username").fill(user)
+        page.get_by_test_id("login-submit").click()
+    expect(page.get_by_test_id("student-id")).to_have_text(user)
+    return user
+
+
+def expect_login_page(page):
+    if CLIENT_ID:
+        expect(page).to_have_url(re.compile(r"amazoncognito\.com"))
+    else:
+        expect(page.get_by_test_id("login-submit")).to_be_visible()

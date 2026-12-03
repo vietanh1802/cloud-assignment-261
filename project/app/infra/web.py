@@ -25,11 +25,12 @@ class WebStack(Stack):
 
 
 class WebFilesStack(Stack):
-    """Tách khỏi WebStack vì cần ApiUrl, còn API lại cần domain CloudFront cho CORS."""
+    """Tách khỏi WebStack vì cần ApiUrl và Cognito, còn API và Cognito lại cần domain CloudFront."""
 
-    def __init__(self, scope, construct_id, *, web, api_url, **kwargs):
+    def __init__(self, scope, construct_id, *, web, api_url, auth, **kwargs):
         super().__init__(scope, construct_id, **kwargs)
+        config = (f'window.API_URL = "{api_url}";\n'
+                  f'window.COGNITO = {{ domain: "{auth.domain}", clientId: "{auth.client.user_pool_client_id}" }};\n')
         s3deploy.BucketDeployment(
             self, "Files", destination_bucket=web.bucket, distribution=web.distribution, distribution_paths=["/*"],
-            sources=[s3deploy.Source.asset(WEB, exclude=["config.js"]),
-                     s3deploy.Source.data("config.js", f'window.API_URL = "{api_url}";\n')])
+            sources=[s3deploy.Source.asset(WEB, exclude=["config.js"]), s3deploy.Source.data("config.js", config)])

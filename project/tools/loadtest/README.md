@@ -14,17 +14,19 @@ Cần Python 3.12, `boto3`, AWS CLI đã đăng nhập, và [k6](https://grafana
 ```powershell
 cd project/tools/loadtest
 python seed.py --stack ProjectStage1
-k6 run -e BASE_URL=<ApiUrl>stage1 -e STUDENTS=1000 k6/register.js
+$env:TEST_KEY = <chạy lệnh TestKeyCommand trong output của ProjectAuth>
+k6 run -e BASE_URL=<ApiUrl>test/stage1 -e TEST_KEY=$env:TEST_KEY -e STUDENTS=1000 k6/register.js
 python verify.py --stack ProjectStage1 --k6-summary k6-summary.json
 ```
 
-k6 gửi `studentId` trong body nên chỉ chạy được với route nhận `studentId` từ body (Stage 1, 2 hiện tại; route kiểm thử khi có).
+k6 bắn vào route kiểm thử `/test/<stage>/register`: nhận `studentId` trong body, không cần đăng nhập, nhưng phải gửi đúng mã bí mật (header `x-test-key`). Đổi stage bằng `BASE_URL` (`test/stage1`, `test/stage2`, `test/stage3`).
 
 ## Tham số k6 (`-e TÊN=giá trị`)
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
-| `BASE_URL` | `http://127.0.0.1:8000` | Địa chỉ API của stage |
+| `BASE_URL` | `http://127.0.0.1:8000/test/stage3` | Route kiểm thử của stage |
+| `TEST_KEY` | `local` | Mã bí mật của route kiểm thử (server ở máy dùng `local`) |
 | `STUDENTS` | `1000` | Số sinh viên ảo |
 | `DURATION` | `10s` | Khoảng thời gian sinh viên bấm |
 | `DOUBLE_CLICK` | `0.1` | Tỉ lệ bấm 2 lần cùng lúc (cùng `requestId`) |

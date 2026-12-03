@@ -1,4 +1,4 @@
-"""Stage 3, receiver: POST /register chỉ ghi nhận rồi đưa vào hàng đợi, trả 202 ngay.
+"""Stage 3, receiver: POST /register (và route kiểm thử) chỉ ghi nhận rồi đưa vào hàng đợi, trả 202 ngay.
 
 Không đụng vào bảng Courses/Registrations: toàn bộ đợt tải dồn nằm trong SQS,
 worker lấy ra với tốc độ giới hạn (queue-based load leveling).
@@ -9,7 +9,7 @@ import time
 
 from botocore.exceptions import ClientError
 
-from common.api import BadRequest, fields, response, student_id
+from common.api import FORBIDDEN, BadRequest, fields, has_test_key, response, student_id
 from common.aws import QUEUE_URL, REQUESTS, ddb, now, sqs
 from common.courses import scan_courses
 
@@ -60,6 +60,17 @@ def handler(event, context):
         return response(401, {"error": "UNAUTHORIZED"})
     try:
         request_id, course_id = fields(event, "requestId", "courseId")
+    except BadRequest as e:
+        return response(400, {"error": "BAD_REQUEST", "message": str(e)})
+    return accept(request_id, sid, course_id)
+
+
+def test_handler(event, context):
+    """Route kiểm thử: studentId trong body, cần mã bí mật."""
+    if not has_test_key(event):
+        return FORBIDDEN
+    try:
+        request_id, sid, course_id = fields(event, "requestId", "studentId", "courseId")
     except BadRequest as e:
         return response(400, {"error": "BAD_REQUEST", "message": str(e)})
     return accept(request_id, sid, course_id)

@@ -5,7 +5,8 @@
 
 Route lấy từ infra/routes.py như trên AWS. Mỗi function được import riêng với biến môi trường của stage
 mình (giống mỗi Lambda một container). Worker Stage 3 chạy N luồng, lấy message khi hàng đợi có.
-Token: JWT không ký, server chỉ đọc claims rồi đưa vào requestContext như JWT authorizer.
+Token: JWT không ký, server chỉ đọc claims rồi đưa vào requestContext như JWT authorizer;
+route cần đăng nhập mà không có token thì trả 401 như API Gateway.
 """
 
 import argparse
@@ -33,7 +34,7 @@ import boto3  # noqa: E402
 from moto import mock_aws  # noqa: E402
 from moto.core.botocore_stubber import BotocoreStubber  # noqa: E402
 
-from routes import FUNCTIONS, ROUTES, stage_of  # noqa: E402
+from routes import FUNCTIONS, ROUTES, needs_login, stage_of  # noqa: E402
 
 PACKAGES = ("common", "stage1", "stage2", "stage3")
 
@@ -71,6 +72,8 @@ def create_resources():
         "VisibilityTimeout": "180",
         "RedrivePolicy": json.dumps({"deadLetterTargetArn": dlq_arn, "maxReceiveCount": "5"})})["QueueUrl"]
     envs["stage3"].update(REQUESTS_TABLE=table("stage3-requests", "requestId"), QUEUE_URL=queue)
+    for env in envs.values():
+        env["TEST_KEY"] = os.environ.get("TEST_KEY", "local")
     return envs
 
 
@@ -132,7 +135,7 @@ def make_api(routes):
     class Api(BaseHTTPRequestHandler):
         def cors(self):
             self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Headers", "content-type,authorization")
+            self.send_header("Access-Control-Allow-Headers", "content-type,authorization,x-test-key")
             self.send_header("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS")
 
         def do_OPTIONS(self):
@@ -159,7 +162,9 @@ def make_api(routes):
                 "requestContext": {"http": {"method": method, "path": url.path}},
             }
             claims = claims_from(headers.get("authorization", ""))
-            if claims:
+            if needs_login(path):
+                if not claims:
+                    return self.reply(401, {"Content-Type": "application/json"}, '{"message":"Unauthorized"}')
                 event["requestContext"]["authorizer"] = {"jwt": {"claims": claims}}
             try:
                 res = fn(event, None)
