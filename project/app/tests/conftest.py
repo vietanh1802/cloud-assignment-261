@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 import requests
 
-from helpers import headers_of, new_student, set_round, wait_round
+from helpers import CLIENT_ID, clean_demo_students, headers_of, new_student, set_round, wait_round
 
 APP = Path(__file__).resolve().parents[1]
 
@@ -67,3 +67,9 @@ def reopen_round(base_url):
     yield
     set_round(base_url, "open")
     wait_round(base_url, "open")
+
+
+@pytest.fixture(autouse=True)
+def clean_aws_students(request):
+    if CLIENT_ID:
+        clean_demo_students(request.getfixturevalue("base_url"))

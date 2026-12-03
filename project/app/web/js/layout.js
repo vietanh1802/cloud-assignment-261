@@ -1,5 +1,5 @@
 // Header dùng chung: tên trang, menu, tài khoản đang đăng nhập, nút đăng xuất.
-const LINKS = [['index.html', 'Danh mục lớp']];
+const LINKS = [['index.html', 'Danh mục lớp'], ['my.html', 'Môn của tôi']];
 
 document.addEventListener('DOMContentLoaded', () => {
   const here = location.pathname.split('/').pop() || 'index.html';

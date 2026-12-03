@@ -94,6 +94,11 @@ class BufferedStack(StageStack):
         config.grant_read_data(self.functions["stage3-receiver"])
         config.grant_read_write_data(self.function("stage3-admin-round", env))
         requests.grant_read_data(self.function("stage3-status", env))
+        mine = self.function("stage3-my-registrations", env)
+        cancel = self.function("stage3-cancel", env)
+        for t in (courses, registrations):
+            t.grant_read_data(mine)
+            t.grant_read_write_data(cancel)
         worker = self.function("stage3-worker", env, timeout=30)
         for t in (courses, registrations, requests):
             t.grant_read_write_data(worker)

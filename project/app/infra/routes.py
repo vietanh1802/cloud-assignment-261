@@ -12,6 +12,8 @@ FUNCTIONS = {
     "stage3-admin-round": "stage3.admin_round.handler",
     "stage3-status": "stage3.status.handler",
     "stage3-worker": "stage3.worker.handler",
+    "stage3-my-registrations": "stage3.me.handler",
+    "stage3-cancel": "stage3.me.cancel",
 }
 
 # Route sinh viên (Stage 3, hệ thống chính) ở gốc, cần token Cognito.
@@ -20,6 +22,8 @@ ROUTES = [
     ("GET", "/courses", "stage3-courses"),
     ("POST", "/register", "stage3-receiver"),
     ("GET", "/status/{requestId}", "stage3-status"),
+    ("GET", "/me/registrations", "stage3-my-registrations"),
+    ("DELETE", "/me/registrations/{courseId}", "stage3-cancel"),
     ("GET", "/test/stage1/courses", "stage1-courses"),
     ("POST", "/test/stage1/register", "stage1-register"),
     ("GET", "/test/stage2/courses", "stage2-courses"),

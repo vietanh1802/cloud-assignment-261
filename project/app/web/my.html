@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Môn của tôi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body class="bg-gray-50 text-gray-800">
+  <main class="max-w-4xl mx-auto p-4" x-data="mine()">
+    <h1 class="text-lg font-semibold mb-3">Môn của tôi</h1>
+    <p class="text-sm text-red-600 mb-2" x-show="error" x-text="error" data-testid="my-error"></p>
+    <p class="text-sm text-gray-500" x-show="loaded && !list.length" data-testid="my-empty">Chưa đăng ký lớp nào.</p>
+    <table class="w-full text-sm bg-white border" x-show="list.length">
+      <thead class="text-left bg-gray-100">
+        <tr>
+          <th class="p-2">Lớp</th>
+          <th class="p-2 hidden sm:table-cell">Giảng viên</th>
+          <th class="p-2 hidden sm:table-cell">Lịch học</th>
+          <th class="p-2"></th>
+        </tr>
+      </thead>
+      <tbody>
+        <template x-for="c in list" :key="c.courseId">
+          <tr class="border-t" data-testid="my-row">
+            <td class="p-2">
+              <span class="text-gray-500" x-text="c.courseId"></span>
+              <span x-text="c.name"></span>
+              <div class="text-xs text-gray-500 sm:hidden" x-text="c.instructor + ' · ' + c.schedule"></div>
+            </td>
+            <td class="p-2 hidden sm:table-cell" x-text="c.instructor"></td>
+            <td class="p-2 hidden sm:table-cell" x-text="c.schedule"></td>
+            <td class="p-2 text-right">
+              <button class="px-3 py-1 border rounded bg-white disabled:text-gray-300" :disabled="busy === c.courseId"
+                      :data-testid="'cancel-' + c.courseId" @click="cancel(c)">Huỷ</button>
+            </td>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+  </main>
+  <script>
+    function mine() {
+      return {
+        list: [], loaded: false, busy: '', error: '',
+        async init() { await this.load(); },
+        async load() {
+          try {
+            this.list = (await api('GET', '/me/registrations')).registrations;
+            this.error = '';
+          } catch (e) {
+            this.error = 'Không tải được danh sách lớp';
+          }
+          this.loaded = true;
+        },
+        async cancel(c) {
+          this.busy = c.courseId;
+          try {
+            await api('DELETE', '/me/registrations/' + c.courseId);
+          } catch (e) {
+            this.error = e.status === 404 ? 'Bạn chưa đăng ký lớp ' + c.courseId : 'Huỷ không thành công, thử lại';
+          }
+          this.busy = '';
+          await this.load();
+        },
+      };
+    }
+  </script>
+</body>
+</html>
