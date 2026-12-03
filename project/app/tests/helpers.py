@@ -172,3 +172,18 @@ def new_course(base_url, capacity=3):
         "capacity": capacity})
     assert r.status_code == 201, r.text
     return cid
+
+
+def send_to_dlq(base_url, sid, course_id, request_id=None):
+    """Tạo yêu cầu lỗi có chủ đích: message vào thẳng DLQ như đã xử lý thất bại 5 lần."""
+    request_id = request_id or str(uuid.uuid4())
+    r = requests.post(f"{base_url}/test/stage3/failed", headers={"x-test-key": TEST_KEY},
+                      json={"requestId": request_id, "studentId": sid, "courseId": course_id})
+    assert r.status_code == 202, r.text
+    return request_id
+
+
+def failed_requests(base_url):
+    r = requests.get(f"{base_url}/admin/failed", headers=headers_of("admin"))
+    assert r.status_code == 200, r.text
+    return {x["requestId"]: x for x in r.json()["failed"]}

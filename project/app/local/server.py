@@ -72,7 +72,7 @@ def create_resources():
     queue = sqs.create_queue(QueueName="stage3-register", Attributes={
         "VisibilityTimeout": "180",
         "RedrivePolicy": json.dumps({"deadLetterTargetArn": dlq_arn, "maxReceiveCount": "5"})})["QueueUrl"]
-    envs["stage3"].update(REQUESTS_TABLE=table("stage3-requests", "requestId"), QUEUE_URL=queue,
+    envs["stage3"].update(REQUESTS_TABLE=table("stage3-requests", "requestId"), QUEUE_URL=queue, DLQ_URL=dlq,
                           CONFIG_TABLE=table("stage3-config", "key"))
     for env in envs.values():
         env["TEST_KEY"] = os.environ.get("TEST_KEY", "local")

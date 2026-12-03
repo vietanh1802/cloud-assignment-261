@@ -83,7 +83,7 @@ class BufferedStack(StageStack):
             dead_letter_queue=sqs.DeadLetterQueue(queue=dlq, max_receive_count=5))
         env = {"COURSES_TABLE": courses.table_name, "REGISTRATIONS_TABLE": registrations.table_name,
                "REQUESTS_TABLE": requests.table_name, "QUEUE_URL": queue.queue_url, "TEST_KEY": test_key,
-               "CONFIG_TABLE": config.table_name}
+               "CONFIG_TABLE": config.table_name, "DLQ_URL": dlq.queue_url}
 
         courses.grant_read_data(self.function("stage3-courses", env))
         for name in ("stage3-receiver", "stage3-test-register"):  # route sinh viên và route kiểm thử
@@ -97,6 +97,12 @@ class BufferedStack(StageStack):
         students = self.function("stage3-admin-students", env)
         courses.grant_read_data(students)
         registrations.grant_read_data(students)
+        failed = self.function("stage3-admin-failed", env, timeout=30)  # xem DLQ, chuyển về hàng đợi chính
+        dlq.grant_consume_messages(failed)
+        queue.grant_send_messages(failed)
+        make_failed = self.function("stage3-test-failed", env)
+        requests.grant_read_write_data(make_failed)
+        dlq.grant_send_messages(make_failed)
         requests.grant_read_data(self.function("stage3-status", env))
         mine = self.function("stage3-my-registrations", env)
         cancel = self.function("stage3-cancel", env)
