@@ -12,7 +12,7 @@ def test_admin_sees_numbers_and_fill_updates_itself(page, web_url, base_url):
     for name in ("queue", "eta", "registered", "rejected", "failed", "overbooking"):
         expect(page.get_by_test_id(f"monitor-{name}")).to_have_text(re.compile(r"\d|—"))
     expect(page.get_by_test_id("monitor-overbooking")).to_have_text("0")
-    expect(page.get_by_test_id("monitor-row")).to_have_count(20)
+    expect(page.get_by_test_id("monitor-row")).to_have_count(len(courses(base_url)))
     expect(page.get_by_test_id("monitor-dashboard")).to_have_attribute("href", re.compile("cloudwatch"))
 
     course = open_course(base_url)

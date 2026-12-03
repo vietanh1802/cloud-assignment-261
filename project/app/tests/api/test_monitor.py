@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
-from helpers import headers_of, open_course, register, register_by_key, wait_result
+from helpers import courses, headers_of, open_course, register, register_by_key, send_to_dlq, wait_result
 
 
 def monitor(base_url):
@@ -19,7 +19,7 @@ def test_student_cannot_read_monitor(base_url, student):
 
 def test_monitor_shows_fill_of_every_course(base_url):
     m = monitor(base_url)
-    assert len(m["courses"]) == 20
+    assert {c["courseId"] for c in m["courses"]} == set(courses(base_url))
     c01 = next(c for c in m["courses"] if c["courseId"] == "C01")
     assert c01["capacity"] == 50 and c01["name"] == "Điện toán đám mây"
 
@@ -53,3 +53,12 @@ def test_burst_fills_queue_then_drains_without_overbooking(base_url):
     assert seen_eta
     assert m["eta"] == 0 and m["overbooking"] == 0
     assert next(c["registered"] for c in m["courses"] if c["courseId"] == course) <= 50
+
+
+def test_request_in_dlq_counts_as_failed(base_url):
+    before = monitor(base_url)["failed"]
+    send_to_dlq(base_url, "S" + uuid.uuid4().hex[:8], open_course(base_url))
+    deadline = time.time() + 30
+    while monitor(base_url)["failed"] != before + 1:
+        assert time.time() < deadline, "Failed không tăng sau khi có message vào DLQ"
+        time.sleep(1)

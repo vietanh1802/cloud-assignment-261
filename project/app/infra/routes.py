@@ -11,6 +11,8 @@ FUNCTIONS = {
     "stage3-test-register": "stage3.receiver.test_handler",
     "stage3-admin-round": "stage3.admin_round.handler",
     "stage3-admin-monitor": "stage3.admin_monitor.handler",
+    "stage3-admin-failed": "stage3.admin_failed.handler",
+    "stage3-test-failed": "stage3.admin_failed.test_handler",
     "stage3-status": "stage3.status.handler",
     "stage3-worker": "stage3.worker.handler",
     "stage3-my-registrations": "stage3.me.handler",
@@ -36,6 +38,9 @@ ROUTES = [
     ("GET", "/admin/round", "stage3-admin-round"),
     ("PUT", "/admin/round", "stage3-admin-round"),
     ("GET", "/admin/monitor", "stage3-admin-monitor"),
+    ("GET", "/admin/failed", "stage3-admin-failed"),
+    ("POST", "/admin/failed/redrive", "stage3-admin-failed"),
+    ("POST", "/test/stage3/failed", "stage3-test-failed"),
 ]
 
 
