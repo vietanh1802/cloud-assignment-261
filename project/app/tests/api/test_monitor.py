@@ -19,9 +19,11 @@ def test_student_cannot_read_monitor(base_url, student):
 
 def test_monitor_shows_fill_of_every_course(base_url):
     m = monitor(base_url)
-    assert {c["courseId"] for c in m["courses"]} == set(courses(base_url))
-    c01 = next(c for c in m["courses"] if c["courseId"] == "C01")
-    assert c01["capacity"] == 50 and c01["name"] == "Điện toán đám mây"
+    catalog = courses(base_url)
+    assert {c["courseId"] for c in m["courses"]} == set(catalog)
+    for c in m["courses"]:
+        assert c["capacity"] == catalog[c["courseId"]]["capacity"]
+        assert c["name"] == catalog[c["courseId"]].get("name", "")
 
 
 def test_registration_shows_in_fill_and_totals(base_url, student):

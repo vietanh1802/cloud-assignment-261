@@ -15,12 +15,12 @@ from common.courses import scan_courses
 from common.round import cached_round
 
 REQUEST_TTL = 24 * 3600
-_course_ids = None  # danh sách lớp, đọc 1 lần cho mỗi container
+_course_ids = None  # danh sách lớp, cache trong container; gặp mã lạ thì đọc lại (admin vừa thêm lớp)
 
 
 def known_course(course_id):
     global _course_ids
-    if _course_ids is None:
+    if _course_ids is None or course_id not in _course_ids:
         try:
             _course_ids = {it["courseId"]["S"] for it in scan_courses()}
         except ClientError:

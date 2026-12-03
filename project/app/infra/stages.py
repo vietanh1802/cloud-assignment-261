@@ -96,6 +96,10 @@ class BufferedStack(StageStack):
             queue.grant_send_messages(receiver)
         config.grant_read_data(self.functions["stage3-receiver"])
         config.grant_read_write_data(self.function("stage3-admin-round", env))
+        courses.grant_read_write_data(self.function("stage3-admin-courses", env))
+        students = self.function("stage3-admin-students", env)
+        courses.grant_read_data(students)
+        registrations.grant_read_data(students)
         failed = self.function("stage3-admin-failed", env, timeout=30)  # xem DLQ, chuyển về hàng đợi chính
         dlq.grant_consume_messages(failed)
         queue.grant_send_messages(failed)

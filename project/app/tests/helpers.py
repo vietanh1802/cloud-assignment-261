@@ -159,6 +159,21 @@ def expect_login_page(page):
         expect(page.get_by_test_id("login-submit")).to_be_visible()
 
 
+def new_course_id():
+    """Chỉ chữ số sau "T": không trùng từ khoá tìm kiếm của test khác (vd "c1")."""
+    return f"T{uuid.uuid4().int % 10 ** 6:06d}"
+
+
+def new_course(base_url, capacity=3):
+    """Admin thêm lớp mã ngẫu nhiên (không sửa C01–C20 vì test khác giả định sĩ số 50)."""
+    cid = new_course_id()
+    r = requests.post(f"{base_url}/admin/courses", headers=headers_of("admin"), json={
+        "courseId": cid, "name": "Lớp thêm " + cid, "instructor": "GV kiểm thử", "schedule": "Thứ 7, tiết 1-3",
+        "capacity": capacity})
+    assert r.status_code == 201, r.text
+    return cid
+
+
 def send_to_dlq(base_url, sid, course_id, request_id=None):
     """Tạo yêu cầu lỗi có chủ đích: message vào thẳng DLQ như đã xử lý thất bại 5 lần."""
     request_id = request_id or str(uuid.uuid4())
