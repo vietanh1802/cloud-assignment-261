@@ -1,4 +1,5 @@
 import time
+import uuid
 
 import requests
 
@@ -17,11 +18,12 @@ def test_failing_needs_test_key(base_url, student):
     assert r.status_code == 403
 
 
-def test_failed_request_is_listed(base_url, student):
-    course = open_course(base_url)
-    rid = send_to_dlq(base_url, student["id"], course)
+def test_failed_request_is_listed(base_url):
+    # MSSV ngẫu nhiên: message này còn nằm trong DLQ, test redrive sau sẽ xử lý nó cùng lúc
+    sid, course = "S" + uuid.uuid4().hex[:8], open_course(base_url)
+    rid = send_to_dlq(base_url, sid, course)
     item = failed_requests(base_url)[rid]
-    assert item["studentId"] == student["id"] and item["courseId"] == course
+    assert item["studentId"] == sid and item["courseId"] == course
     assert item["receiveCount"] >= 1
 
 

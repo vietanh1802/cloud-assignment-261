@@ -89,7 +89,10 @@ def test_compare_shows_all_three_stages(base_url):
 def test_reset_stage3_removes_added_courses_and_failed_requests(base_url):
     added = new_course(base_url)
     send_to_dlq(base_url, "S" + uuid.uuid4().hex[:8], "C01")
-    assert lab_state(base_url, "stage3")["failed"] >= 1
+    deadline = time.time() + 30  # số message của SQS là xấp xỉ, trên AWS trễ vài giây
+    while lab_state(base_url, "stage3")["failed"] < 1:
+        assert time.time() < deadline
+        time.sleep(1)
 
     lab_reset(base_url, "stage3")
     s = lab_state(base_url, "stage3")

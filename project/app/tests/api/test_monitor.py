@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
-from helpers import courses, headers_of, open_course, register, register_by_key, send_to_dlq, wait_result
+from helpers import CLIENT_ID, courses, headers_of, open_course, register, register_by_key, send_to_dlq, wait_result
 
 
 def monitor(base_url):
@@ -42,16 +42,21 @@ def test_registration_shows_in_fill_and_totals(base_url, student):
 
 def test_burst_fills_queue_then_drains_without_overbooking(base_url):
     sid, course = "S" + uuid.uuid4().hex[:8], open_course(base_url)
-    with ThreadPoolExecutor(10) as pool:
-        list(pool.map(lambda _: register_by_key(base_url, sid, course), range(150)))
-    m = monitor(base_url)
-    assert m["queue"] > 0
-    seen_eta, deadline = False, time.time() + 60
-    while m["queue"] > 0:
-        assert time.time() < deadline, "hàng đợi không rút về 0 sau 60 s"
-        time.sleep(0.5)
+    n, threads = (2000, 40) if CLIENT_ID else (150, 10)  # trên AWS worker rút nhanh hơn, cần burst lớn hơn
+    pool = ThreadPoolExecutor(threads)
+    jobs = [pool.submit(register_by_key, base_url, sid, course) for _ in range(n)]
+    seen_queue = seen_eta = False
+    deadline = time.time() + 180
+    while True:
         m = monitor(base_url)
+        seen_queue = seen_queue or m["queue"] > 0
         seen_eta = seen_eta or (m["queue"] > 0 and m["eta"] is not None and m["rate"] > 0)
+        if all(j.done() for j in jobs) and seen_queue and m["queue"] == 0:
+            break
+        assert time.time() < deadline, f"hàng đợi không phình lên rồi rút về 0: {m['queue']}"
+        time.sleep(0.5)
+    pool.shutdown()
+    [j.result() for j in jobs]
     assert seen_eta
     assert m["eta"] == 0 and m["overbooking"] == 0
     assert next(c["registered"] for c in m["courses"] if c["courseId"] == course) <= 50
