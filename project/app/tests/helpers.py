@@ -198,3 +198,14 @@ def lab_state(base_url, stage):
 def lab_reset(base_url, stage):
     r = requests.post(f"{base_url}/lab/reset", json={"stage": stage}, headers=headers_of("admin"))
     assert r.status_code == 200, r.text
+
+
+def lab_wait(base_url, stage, students, timeout=60):
+    """Chờ mô phỏng xong: mọi sinh viên ảo có kết quả (Stage 3: hàng đợi rút hết)."""
+    deadline = time.time() + timeout
+    while True:
+        s = lab_state(base_url, stage)
+        if s["students"] == students and not s["queue"] and s["registered"] + s["rejected"] + s["failed"] >= students:
+            return s
+        assert time.time() < deadline, s
+        time.sleep(1)

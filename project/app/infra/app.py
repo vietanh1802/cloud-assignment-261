@@ -27,7 +27,7 @@ key = auth.test_key
 stage1 = NaiveOrAtomicStack(app, "ProjectStage1", stage="stage1", wcu=wcu, rcu=rcu, test_key=key, env=env)
 stage2 = NaiveOrAtomicStack(app, "ProjectStage2", stage="stage2", wcu=wcu, rcu=rcu, test_key=key, env=env)
 stage3 = BufferedStack(app, "ProjectStage3", n=int(ctx("n") or 5), test_key=key, env=env)
-lab = LabStack(app, "ProjectLab", stages={"stage1": stage1, "stage2": stage2, "stage3": stage3}, env=env)
+lab = LabStack(app, "ProjectLab", stages={"stage1": stage1, "stage2": stage2, "stage3": stage3}, test_key=key, env=env)
 functions = {**stage1.functions, **stage2.functions, **stage3.functions, **lab.functions}
 api = ApiStack(app, "ProjectApi", functions=functions, web_url=web.url, auth=auth, env=env)
 WebFilesStack(app, "ProjectWebFiles", web=web, api_url=api.api.url, auth=auth, env=env)

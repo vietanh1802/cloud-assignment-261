@@ -27,7 +27,7 @@ class StageStack(Stack):
             time_to_live_attribute=ttl,
             removal_policy=RemovalPolicy.DESTROY)
 
-    def function(self, name, env, timeout=10):
+    def function(self, name, env, timeout=10, **kwargs):
         fn_name = f"project-{name}"
         log_group = logs.LogGroup(self, f"{name}-logs", log_group_name=f"/aws/lambda/{fn_name}",
                                   retention=logs.RetentionDays.ONE_WEEK, removal_policy=RemovalPolicy.DESTROY)
@@ -35,7 +35,7 @@ class StageStack(Stack):
             self, name, function_name=fn_name, runtime=lambda_.Runtime.PYTHON_3_12,
             handler=FUNCTIONS[name], memory_size=256, timeout=Duration.seconds(timeout),
             code=lambda_.Code.from_asset(SERVICES, exclude=["__pycache__", "*.pyc"]),
-            environment=env, log_group=log_group)
+            environment=env, log_group=log_group, **kwargs)
         self.functions[name] = fn
         return fn
 

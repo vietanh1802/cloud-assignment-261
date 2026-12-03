@@ -10,7 +10,7 @@ MINUTE = Duration.minutes(1)
 class DashboardStack(Stack):
     def __init__(self, scope, construct_id, *, stages, functions, api, **kwargs):
         super().__init__(scope, construct_id, **kwargs)
-        hot = ["stage1-register", "stage2-register", "stage3-receiver", "stage3-test-register", "stage3-worker"]
+        hot = ["stage1-register", "stage2-register", "stage3-receiver", "stage3-test-register", "stage3-worker", "lab-student"]
         stage3 = stages[-1]
 
         def graph(title, metrics):

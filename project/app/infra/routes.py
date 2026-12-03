@@ -20,6 +20,8 @@ FUNCTIONS = {
     "stage3-my-registrations": "stage3.me.handler",
     "stage3-cancel": "stage3.me.cancel",
     "lab": "lab.handler.handler",
+    "lab-simulate": "lab.simulate.handler",
+    "lab-student": "lab.student.handler",
 }
 
 # Route sinh viên (Stage 3, hệ thống chính) ở gốc, cần token Cognito.
@@ -41,6 +43,7 @@ ROUTES = [
     ("GET", "/lab/state", "lab"),
     ("POST", "/lab/reset", "lab"),
     ("GET", "/lab/compare", "lab"),
+    ("POST", "/lab/simulate", "lab-simulate"),
     # Admin: cần token thuộc group admin (kiểm trong handler)
     ("GET", "/admin/round", "stage3-admin-round"),
     ("PUT", "/admin/round", "stage3-admin-round"),

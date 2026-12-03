@@ -4,7 +4,7 @@ from stages import StageStack
 
 
 class LabStack(StageStack):
-    def __init__(self, scope, construct_id, *, stages, **kwargs):
+    def __init__(self, scope, construct_id, *, stages, test_key, **kwargs):
         super().__init__(scope, construct_id, **kwargs)
         self.functions = {}
         s3 = stages["stage3"]
@@ -20,4 +20,13 @@ class LabStack(StageStack):
         s3.dlq.grant_consume_messages(lab)
         for q in (s3.queue, s3.dlq):
             q.grant(lab, "sqs:GetQueueAttributes")
+
+        # Mô phỏng: 20 Lambda sinh viên ảo gọi route kiểm thử qua HTTP API (địa chỉ API lấy từ request lúc chạy)
+        student = self.function("lab-student", {"LAB_TABLE": s3.config.table_name, "TEST_KEY": test_key}, timeout=60,
+                                reserved_concurrent_executions=20, retry_attempts=0)
+        simulate = self.function("lab-simulate", {"LAB_TABLE": s3.config.table_name,
+                                                  "STUDENT_FUNCTION": student.function_name})
+        for fn in (student, simulate):
+            s3.config.grant_read_write_data(fn)
+        student.grant_invoke(simulate)
         self.outputs()
