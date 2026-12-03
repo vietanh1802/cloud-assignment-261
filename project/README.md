@@ -77,7 +77,7 @@ AWS CLI đã đăng nhập (`aws sts get-caller-identity`), region `us-east-1`. 
 ```powershell
 cd app/infra
 npx -y aws-cdk@2 bootstrap aws://<account>/us-east-1      # lần đầu trên account
-npx -y aws-cdk@2 deploy --all --require-approval never     # khoảng 10 phút
+npx -y aws-cdk@2 deploy --all --require-approval never     # khoảng 15 phút
 ```
 
 Output cần dùng:
@@ -172,4 +172,4 @@ cd app/infra
 npx -y aws-cdk@2 destroy --all --force
 ```
 
-Bảng DynamoDB, bucket S3 (tự xoá file), user pool, secret, log group đều đặt `RemovalPolicy.DESTROY`, nên không còn gì sót lại. Stack `CDKToolkit` do `cdk bootstrap` tạo thì giữ lại (dùng chung cho các CDK app khác).
+Bảng DynamoDB, bucket S3 (tự xoá file), user pool, secret, log group của các Lambda `project-*` đều đặt `RemovalPolicy.DESTROY`, nên không còn bảng hay bucket sót lại. Chỉ còn log group do Lambda của custom resource CDK tự tạo (tên bắt đầu `/aws/lambda/Project`), xoá tay nếu muốn. Stack `CDKToolkit` do `cdk bootstrap` tạo thì giữ lại (dùng chung cho các CDK app khác).
