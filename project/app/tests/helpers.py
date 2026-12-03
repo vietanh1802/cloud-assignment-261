@@ -67,6 +67,24 @@ def register_by_key(base_url, sid, course_id, stage="stage3", request_id=None):
     return request_id
 
 
+def my_registrations(base_url, sid):
+    r = requests.get(f"{base_url}/me/registrations", headers=headers_of(sid))
+    assert r.status_code == 200, r.text
+    return {x["courseId"]: x for x in r.json()["registrations"]}
+
+
+def cancel(base_url, sid, course_id):
+    return requests.delete(f"{base_url}/me/registrations/{course_id}", headers=headers_of(sid))
+
+
+def clean_demo_students(base_url):
+    """Trên AWS chỉ có sv001..sv003: huỷ hết đăng ký cũ để chạy lại không gặp "duplicate"."""
+    for sid in DEMO_USERS:
+        if sid != "admin":
+            for course_id in my_registrations(base_url, sid):
+                cancel(base_url, sid, course_id)
+
+
 def wait_result(base_url, request_id, timeout=30):
     deadline = time.time() + timeout
     while time.time() < deadline:

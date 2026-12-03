@@ -1,10 +1,10 @@
 // Header dùng chung: tên trang, menu, tài khoản đang đăng nhập, nút đăng xuất.
-const LINKS = [['index.html', 'Danh mục lớp']];
+const LINKS = [['index.html', 'Danh mục lớp', 'catalog'], ['my.html', 'Môn của tôi', 'my']];
 
 document.addEventListener('DOMContentLoaded', () => {
   const here = location.pathname.split('/').pop() || 'index.html';
-  const nav = LINKS.map(([href, text]) =>
-    `<a href="${href}" class="${href === here ? 'font-semibold' : 'text-gray-500'}">${text}</a>`).join('');
+  const nav = LINKS.map(([href, text, id]) =>
+    `<a href="${href}" data-testid="nav-${id}" class="${href === here ? 'font-semibold' : 'text-gray-500'}">${text}</a>`).join('');
   const header = document.createElement('header');
   header.className = 'bg-white border-b';
   header.innerHTML = `

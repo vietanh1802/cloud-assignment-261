@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 import requests
 
-from helpers import headers_of, new_student
+from helpers import CLIENT_ID, clean_demo_students, headers_of, new_student
 
 APP = Path(__file__).resolve().parents[1]
 
@@ -58,3 +58,9 @@ def web_url(local_server):
 def student():
     sid = new_student()
     return {"id": sid, "headers": headers_of(sid)}
+
+
+@pytest.fixture(autouse=True)
+def clean_aws_students(request):
+    if CLIENT_ID:
+        clean_demo_students(request.getfixturevalue("base_url"))
