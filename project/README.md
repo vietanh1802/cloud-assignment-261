@@ -89,7 +89,7 @@ Output cần dùng:
 | ProjectAuth | `ClientId`, `TestKeyCommand` | Test trên AWS; lệnh in mã kiểm thử |
 | ProjectDashboard | `DashboardUrl` | CloudWatch dashboard |
 
-Tham số: `-c n=10` (số worker Stage 3), `-c wcu=50 -c rcu=50` (bảng Stage 1/2).
+Deploy lần đầu tự seed 20 lớp C01–C20 × 50 chỗ cho cả ba stage (gọi Lambda `project-lab-reset`), mở `WebUrl` là đăng ký được ngay; đợt đăng ký mặc định đang mở. Tham số: `-c n=10` (số worker Stage 3), `-c wcu=50 -c rcu=50` (bảng Stage 1/2).
 
 ## Tài khoản demo và đăng nhập
 

@@ -1,5 +1,10 @@
 """Demo Lab: Lambda đọc và reset dữ liệu của cả ba stage (bảng của stage nào vẫn nằm ở stack đó)."""
 
+import json
+
+from aws_cdk import aws_iam as iam
+from aws_cdk import custom_resources as cr
+
 from stages import StageStack
 
 
@@ -24,6 +29,19 @@ class LabStack(StageStack):
             s3.dlq.grant_consume_messages(fn)
             for q in (s3.queue, s3.dlq):
                 q.grant(fn, "sqs:GetQueueAttributes")
+
+        # Deploy lần đầu: seed 20 lớp × 50 chỗ cho cả ba stage (gọi lab-reset bất đồng bộ)
+        for stage in stages:
+            seed = cr.AwsCustomResource(
+                self, f"Seed-{stage}", install_latest_aws_sdk=False,
+                on_create=cr.AwsSdkCall(
+                    service="Lambda", action="invoke",
+                    parameters={"FunctionName": reset.function_name, "InvocationType": "Event",
+                                "Payload": json.dumps({"stage": stage})},
+                    physical_resource_id=cr.PhysicalResourceId.of(f"seed-{stage}")),
+                policy=cr.AwsCustomResourcePolicy.from_statements([iam.PolicyStatement(
+                    actions=["lambda:InvokeFunction"], resources=[reset.function_arn])]))
+            seed.node.add_dependency(reset)  # chạy sau khi lab-reset đã có quyền ghi bảng
 
         # Mô phỏng: 20 Lambda sinh viên ảo gọi route kiểm thử qua HTTP API (địa chỉ API lấy từ request lúc chạy)
         student = self.function("lab-student", {"LAB_TABLE": s3.config.table_name, "TEST_KEY": test_key}, timeout=60,
