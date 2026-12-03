@@ -13,6 +13,7 @@ COURSES = os.environ.get("COURSES_TABLE", "")
 REGISTRATIONS = os.environ.get("REGISTRATIONS_TABLE", "")
 REQUESTS = os.environ.get("REQUESTS_TABLE", "")
 QUEUE_URL = os.environ.get("QUEUE_URL", "")
+DLQ_URL = os.environ.get("DLQ_URL", "")
 CONFIG = os.environ.get("CONFIG_TABLE", "")
 
 

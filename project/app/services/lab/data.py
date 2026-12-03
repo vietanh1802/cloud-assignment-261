@@ -6,12 +6,12 @@ Stage 1/2 không lưu) nằm trong bảng Config của Stage 3 (LAB_TABLE), bả
 """
 
 import os
-from collections import Counter
 
 from botocore.exceptions import ClientError
 
 from common import seed
 from common.aws import ddb, sqs
+from common.metrics import course_stats, queue_length, request_totals
 
 STAGES = ("stage1", "stage2", "stage3")
 LAB = os.environ.get("LAB_TABLE", "")
@@ -20,34 +20,6 @@ ENV = {k: v for k, v in os.environ.items() if k.startswith("STAGE")}  # đọc l
 
 def env(stage, name):
     return ENV.get(f"{stage.upper()}_{name}", "")
-
-
-def scan(table, **kwargs):
-    kwargs["TableName"] = table
-    while True:
-        page = ddb.scan(**kwargs)
-        yield from page["Items"]
-        if "LastEvaluatedKey" not in page:
-            return
-        kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
-
-
-def course_fill(courses_table, registrations_table):
-    """Số chỗ từng lớp. registered đếm bản ghi Registration thật, không tin bộ đếm enrolled."""
-    registered = Counter(it["courseId"]["S"] for it in scan(registrations_table, ProjectionExpression="courseId"))
-    return sorted(({"courseId": it["courseId"]["S"], "capacity": int(it["capacity"]["N"]),
-                    "enrolled": int(it["enrolled"]["N"]), "registered": registered[it["courseId"]["S"]]}
-                   for it in scan(courses_table)), key=lambda c: c["courseId"])
-
-
-def overbooking(courses):
-    return sum(max(0, c["registered"] - c["capacity"]) for c in courses)
-
-
-def queue_length(url, in_flight=True):
-    names = ["ApproximateNumberOfMessages"] + (["ApproximateNumberOfMessagesNotVisible"] if in_flight else [])
-    attrs = sqs.get_queue_attributes(QueueUrl=url, AttributeNames=names)["Attributes"]
-    return sum(int(attrs.get(n, 0)) for n in names)
 
 
 def run(stage):
@@ -64,16 +36,16 @@ def add_run(stage, **counts):
 
 
 def state(stage):
-    courses = course_fill(env(stage, "COURSES_TABLE"), env(stage, "REGISTRATIONS_TABLE"))
+    """Registered, Overbooking và số chỗ từng lớp đếm bản ghi Registration thật (như trang Theo dõi)."""
+    stats = course_stats(env(stage, "COURSES_TABLE"), env(stage, "REGISTRATIONS_TABLE"))
     r = run(stage)
-    s = {"stage": stage, "students": r.get("students", 0), "registered": sum(c["registered"] for c in courses),
-         "rejected": r.get("rejected", 0), "failed": r.get("failed", 0), "overbooking": overbooking(courses),
-         "queue": None, "courses": courses}
+    s = {"stage": stage, "students": r.get("students", 0), "registered": stats["registered"],
+         "rejected": r.get("rejected", 0), "failed": r.get("failed", 0), "overbooking": stats["overbooking"],
+         "queue": None, "courses": stats["courses"]}
     if stage == "stage3":
-        status = Counter(it["status"]["S"] for it in scan(env(stage, "REQUESTS_TABLE"), ProjectionExpression="#s",
-                                                         ExpressionAttributeNames={"#s": "status"}))
-        s["rejected"] += status["full"] + status["duplicate"]
-        s["failed"] += queue_length(env(stage, "DLQ_URL"), in_flight=False)
+        totals = request_totals(env(stage, "REQUESTS_TABLE"))
+        s["rejected"] += totals["full"] + totals["duplicate"]
+        s["failed"] += totals["failed"] + queue_length(env(stage, "DLQ_URL"))
         s["queue"] = queue_length(env(stage, "QUEUE_URL"))
     return s
 

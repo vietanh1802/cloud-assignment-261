@@ -8,14 +8,14 @@ class LabStack(StageStack):
         super().__init__(scope, construct_id, **kwargs)
         self.functions = {}
         s3 = stages["stage3"]
-        env = {f"{name.upper()}_{k}_TABLE": t.table_name for name, st in stages.items() for k, t in st.tables.items()}
-        env.update(STAGE3_QUEUE_URL=s3.queue.queue_url, STAGE3_DLQ_URL=s3.dlq.queue_url,
-                   LAB_TABLE=s3.tables["CONFIG"].table_name)
+        tables = {f"{stage}_{name}": t for stage, st in stages.items() for name, t in st.tables.items()}
+        tables.update(stage3_Requests=s3.requests)
+        env = {f"{k.upper()}_TABLE": t.table_name for k, t in tables.items()}  # STAGE1_COURSES_TABLE, ...
+        env.update(STAGE3_QUEUE_URL=s3.queue.queue_url, STAGE3_DLQ_URL=s3.dlq.queue_url, LAB_TABLE=s3.config.table_name)
 
         lab = self.function("lab", env, timeout=30)
-        for st in stages.values():
-            for t in st.tables.values():
-                t.grant_read_write_data(lab)
+        for t in [*tables.values(), s3.config]:
+            t.grant_read_write_data(lab)
         s3.queue.grant_purge(lab)
         s3.dlq.grant_consume_messages(lab)
         for q in (s3.queue, s3.dlq):
