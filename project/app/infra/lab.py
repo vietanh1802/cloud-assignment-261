@@ -13,13 +13,17 @@ class LabStack(StageStack):
         env = {f"{k.upper()}_TABLE": t.table_name for k, t in tables.items()}  # STAGE1_COURSES_TABLE, ...
         env.update(STAGE3_QUEUE_URL=s3.queue.queue_url, STAGE3_DLQ_URL=s3.dlq.queue_url, LAB_TABLE=s3.config.table_name)
 
-        lab = self.function("lab", env, timeout=30)
-        for t in [*tables.values(), s3.config]:
-            t.grant_read_write_data(lab)
-        s3.queue.grant_purge(lab)
-        s3.dlq.grant_consume_messages(lab)
-        for q in (s3.queue, s3.dlq):
-            q.grant(lab, "sqs:GetQueueAttributes")
+        # Reset chạy nền: xoá hàng nghìn bản ghi trên bảng 25 WCU lâu hơn 30 s của HTTP API
+        reset = self.function("lab-reset", env, timeout=900)
+        lab = self.function("lab", {**env, "RESET_FUNCTION": reset.function_name}, timeout=30)
+        reset.grant_invoke(lab)
+        for fn in (lab, reset):
+            for t in [*tables.values(), s3.config]:
+                t.grant_read_write_data(fn)
+            s3.queue.grant_purge(fn)
+            s3.dlq.grant_consume_messages(fn)
+            for q in (s3.queue, s3.dlq):
+                q.grant(fn, "sqs:GetQueueAttributes")
 
         # Mô phỏng: 20 Lambda sinh viên ảo gọi route kiểm thử qua HTTP API (địa chỉ API lấy từ request lúc chạy)
         student = self.function("lab-student", {"LAB_TABLE": s3.config.table_name, "TEST_KEY": test_key}, timeout=60,

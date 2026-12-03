@@ -8,13 +8,13 @@ Group repository for the **mini-project** and the **seminar** of CO3141 Cloud Co
 | Khoa | [@Tehma123](https://github.com/Tehma123) |
 | Nam | [@R1kk4-213](https://github.com/R1kk4-213) |
 
-> **Status:** planning phase. We are currently smoke-testing the AWS services we need, in two regions (`us-east-1` and `ap-southeast-1`). Tasks are tracked in [GitHub Projects](https://github.com/users/vietanh1802/projects/2).
+> **Status:** the mini-project app is complete and deploys with one command (`cdk deploy --all`). How to deploy, sign in, run the Demo Lab, load test and run the tests: [project/README.md](project/README.md). The seminar demos are in `seminar/`.
 
 ---
 
 ## Mini-project: A course registration system that survives "everyone clicks at once"
 
-When registration opens, thousands of students hit the system in the same few seconds. We will build the same registration service in **three stages**, from naive to cloud-native. Then we will replay a simulated "registration opens" load spike and use measured data to show which stage stays up and never overbooks a class.
+When registration opens, thousands of students hit the system in the same few seconds. We built the same registration service in **three stages**, from naive to cloud-native, inside one web app: a student site, an admin site for the registrar's office, and a **Demo Lab** page that fires a simulated "registration opens" burst at any stage and shows the result live. Measurements for the report come from k6 runs.
 
 ### Questions we want to answer
 1. When thousands of requests arrive at the same time, which architecture returns the fewest errors?
@@ -24,15 +24,19 @@ When registration opens, thousands of students hit the system in the same few se
 ### Architecture
 
 ```
-Browser ──► CloudFront + S3 (static web UI)
-        └─► API Gateway ──► Lambda "receiver" ──► SQS ──► Lambda "worker" (max N concurrent) ──► DynamoDB
-                                 └── (stages 1 & 2: write directly) ─────────────────────────► DynamoDB
-
-k6 on EC2 (same region) ──► load test against API Gateway
-CloudWatch: queue depth, errors, throttling, latency
+Browser ──► CloudFront + S3 (static pages, Alpine.js, Tailwind)
+        ├─► Cognito Hosted UI (sign-in; 3 demo students + 1 admin)
+        └─► API Gateway HTTP API (JWT authorizer)
+              ├─ student routes ──► Lambda receiver ──► SQS ──► Lambda worker (max N concurrent) ──► DynamoDB
+              │                                          └─► DLQ ──► admin "retry" page
+              ├─ admin routes   ──► round, monitor, courses, failed requests
+              ├─ Demo Lab       ──► 20 "virtual student" Lambdas ──► test routes of stage 1 / 2 / 3
+              └─ test routes (secret header) ──► stage 1 (read-then-write) / stage 2 (atomic) / stage 3
+k6 (Docker or local) ──► test routes;  seed.py / verify.py read DynamoDB directly
+CloudWatch dashboard: Lambda concurrency, queue depth, DynamoDB throttling, errors
 ```
 
-**AWS services:** API Gateway, Lambda, SQS, DynamoDB, S3, CloudFront, CloudWatch. We also use EC2 to run the load generator.
+**AWS services:** API Gateway, Lambda, SQS, DynamoDB, S3, CloudFront, Cognito, Secrets Manager, CloudWatch. All of it is one AWS CDK (Python) app: `cdk deploy --all` builds it and `cdk destroy --all` removes it.
 
 ### Three stages
 
@@ -69,16 +73,13 @@ CloudWatch: queue depth, errors, throttling, latency
   - DynamoDB capacity mode (provisioned or on-demand).
 
 ### Scope
-- **Required:**
-  - list classes and remaining seats, register, view the result;
-  - all three stages;
-  - infrastructure as code (AWS CDK);
-  - load-test scripts;
-  - an analysis notebook.
-- **Stretch goals:**
-  - Cognito sign-in;
-  - a waitlist when a class is full;
-  - WebSocket push instead of polling.
+- **Done:**
+  - student pages: sign in (Cognito), class list with live seats, register, status, my classes, cancel;
+  - admin pages: open/close the round, live monitor, edit capacity, add classes, CSV export, retry failed requests;
+  - Demo Lab: all three stages side by side, simulated burst up to 5,000 students, live numbers, comparison table;
+  - infrastructure as code (AWS CDK), CloudWatch dashboard;
+  - k6, seed and verify scripts; one test suite (API + Playwright) that runs locally and against the deployed app.
+- **Not done (future work):** a waitlist when a class is full, WebSocket push instead of polling, per-user rate limits.
 
 ---
 

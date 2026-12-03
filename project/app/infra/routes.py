@@ -20,6 +20,7 @@ FUNCTIONS = {
     "stage3-my-registrations": "stage3.me.handler",
     "stage3-cancel": "stage3.me.cancel",
     "lab": "lab.handler.handler",
+    "lab-reset": "lab.handler.reset_handler",
     "lab-simulate": "lab.simulate.handler",
     "lab-student": "lab.student.handler",
 }

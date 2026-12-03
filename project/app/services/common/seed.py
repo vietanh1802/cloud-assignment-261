@@ -1,5 +1,9 @@
 """Đưa dữ liệu của một stage về trạng thái đầu: 20 lớp C01–C20 × 50 chỗ, không có đăng ký."""
 
+import time
+
+from botocore.exceptions import ClientError
+
 from common.aws import COURSES, REGISTRATIONS, REQUESTS, ddb
 
 SUBJECTS = [
@@ -20,12 +24,29 @@ def course_items(capacity=50):
                "capacity": {"N": str(capacity)}, "enrolled": {"N": "0"}}
 
 
-def clear(table, keys):
-    kwargs = {"TableName": table, "ProjectionExpression": ", ".join(keys)}
+def patient(call, **kwargs):
+    """Bảng provisioned (Stage 1, 2) bị throttle khi xoá nhiều: chờ rồi thử lại tới khi được."""
     while True:
-        page = ddb.scan(**kwargs)
-        for it in page["Items"]:
-            ddb.delete_item(TableName=table, Key={k: it[k] for k in keys})
+        try:
+            return call(**kwargs)
+        except ClientError as e:
+            if e.response["Error"]["Code"] not in ("ProvisionedThroughputExceededException", "ThrottlingException"):
+                raise
+            time.sleep(1)
+
+
+def clear(table, keys):
+    kwargs = {"TableName": table, "ProjectionExpression": ", ".join(keys), "Limit": 500}
+    while True:
+        page = patient(ddb.scan, **kwargs)
+        items = [{"DeleteRequest": {"Key": {k: it[k] for k in keys}}} for it in page["Items"]]
+        for i in range(0, len(items), 25):
+            batch = items[i:i + 25]
+            while batch:
+                r = patient(ddb.batch_write_item, RequestItems={table: batch})
+                batch = r.get("UnprocessedItems", {}).get(table, [])
+                if batch:
+                    time.sleep(1)
         if "LastEvaluatedKey" not in page:
             return
         kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]

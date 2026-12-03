@@ -35,13 +35,18 @@ def add_run(stage, **counts):
         ExpressionAttributeValues={f":{k}": {"N": str(v)} for k, v in counts.items()})
 
 
+def mark_resetting(stage):
+    """Xoá kết quả mô phỏng và đánh dấu đang reset; reset() xong thì xoá bản ghi này."""
+    ddb.put_item(TableName=LAB, Item={"key": {"S": f"lab-{stage}"}, "resetting": {"N": "1"}})
+
+
 def state(stage):
     """Registered, Overbooking và số chỗ từng lớp đếm bản ghi Registration thật (như trang Theo dõi)."""
     stats = course_stats(env(stage, "COURSES_TABLE"), env(stage, "REGISTRATIONS_TABLE"))
     r = run(stage)
     s = {"stage": stage, "students": r.get("students", 0), "registered": stats["registered"],
          "rejected": r.get("rejected", 0), "failed": r.get("failed", 0), "overbooking": stats["overbooking"],
-         "queue": None, "courses": stats["courses"]}
+         "queue": None, "resetting": bool(r.get("resetting")), "courses": stats["courses"]}
     if stage == "stage3":
         totals = request_totals(env(stage, "REQUESTS_TABLE"))
         s["rejected"] += totals["full"] + totals["duplicate"]

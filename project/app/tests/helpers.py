@@ -195,9 +195,15 @@ def lab_state(base_url, stage):
     return r.json()
 
 
-def lab_reset(base_url, stage):
+def lab_reset(base_url, stage, timeout=300):
+    """Reset chạy nền (bảng có thể có hàng nghìn bản ghi): chờ tới khi xong."""
     r = requests.post(f"{base_url}/lab/reset", json={"stage": stage}, headers=headers_of("admin"))
-    assert r.status_code == 200, r.text
+    assert r.status_code == 202 and r.json()["status"] == "resetting", r.text
+    deadline = time.time() + timeout
+    while (s := lab_state(base_url, stage))["resetting"]:
+        assert time.time() < deadline, s
+        time.sleep(1)
+    return s
 
 
 def lab_wait(base_url, stage, students, timeout=60):

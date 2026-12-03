@@ -32,3 +32,17 @@ def test_admin_picks_stage_sees_live_numbers_and_resets(page, web_url, base_url)
     for metric in ("registered", "rejected", "failed", "overbooking"):
         for stage in ("stage1", "stage2", "stage3"):
             expect(page.get_by_test_id(f"compare-{stage}-{metric}")).to_have_text(re.compile(r"^\d+$"))
+
+
+def test_reset_button_shows_resetting_until_done(page, web_url, base_url):
+    for _ in range(20):
+        register_by_key(base_url, "S" + uuid.uuid4().hex[:8], "C04", stage="stage2")
+    login(page, web_url, "admin")
+    page.get_by_test_id("nav-lab.html").click()
+    page.get_by_test_id("lab-stage-stage2").click()
+    expect(page.get_by_test_id("lab-course-C04")).not_to_have_text("0/50")
+
+    page.get_by_test_id("lab-reset").click()
+    expect(page.get_by_test_id("lab-course-C04")).to_have_text("0/50", timeout=30000)
+    expect(page.get_by_test_id("lab-resetting")).to_be_hidden()
+    expect(page.get_by_test_id("lab-reset")).to_be_enabled()
