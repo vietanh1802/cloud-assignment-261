@@ -33,7 +33,7 @@ def handler(event, context):
         else:
             stage = (event.get("queryStringParameters") or {}).get("stage")
         if stage not in STAGES:
-            raise BadRequest("stage phải là stage1, stage2 hoặc stage3")
+            raise BadRequest("stage must be stage1, stage2 or stage3")
     except BadRequest as e:
         return response(400, {"error": "BAD_REQUEST", "message": str(e)})
     if post:

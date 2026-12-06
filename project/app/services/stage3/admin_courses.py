@@ -26,22 +26,22 @@ def body(event):
     try:
         data = json.loads(raw)
     except ValueError:
-        raise BadRequest("body không phải JSON")
+        raise BadRequest("body is not valid JSON")
     if not isinstance(data, dict):
-        raise BadRequest("body không phải JSON object")
+        raise BadRequest("body must be a JSON object")
     cid = data.get("courseId")
     if not isinstance(cid, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,20}", cid):
-        raise BadRequest("courseId gồm chữ, số, - hoặc _ (tối đa 20 ký tự)")
+        raise BadRequest("courseId may only contain letters, digits, - or _ (max 20 characters)")
     cap = data.get("capacity")
     if type(cap) is not int or not 1 <= cap <= 1000:
-        raise BadRequest("capacity là số nguyên từ 1 đến 1000")
+        raise BadRequest("capacity must be a whole number from 1 to 1000")
     return data
 
 
 def add(data):
     name = str(data.get("name") or "").strip()
     if not name:
-        raise BadRequest("cần name")
+        raise BadRequest("name is required")
     item = {"courseId": {"S": data["courseId"]}, "name": {"S": name},
             "instructor": {"S": str(data.get("instructor") or "").strip()},
             "schedule": {"S": str(data.get("schedule") or "").strip()},
@@ -73,7 +73,7 @@ def set_capacity(data):
             return response(404, {"error": "UNKNOWN_COURSE", "message": cid})
         enrolled = int(old["enrolled"]["N"])
         return response(409, {"error": "BELOW_ENROLLED", "enrolled": enrolled,
-                              "message": f"Lớp đã có {enrolled} sinh viên đăng ký"})
+                              "message": f"Class already has {enrolled} registered students"})
     return response(200, {"courseId": cid, "capacity": int(item["capacity"]["N"]), "enrolled": int(item["enrolled"]["N"])})
 
 
@@ -113,7 +113,7 @@ def students(event, context):
     if (event.get("queryStringParameters") or {}).get("format") == "csv":
         out = io.StringIO()
         w = csv.writer(out)
-        w.writerow(["STT", "MSSV", "Mã lớp", "Tên lớp"])
+        w.writerow(["No.", "Student ID", "Class code", "Class name"])
         w.writerows([i, sid, cid, name] for i, sid in enumerate(registered(cid), 1))
         return {"statusCode": 200, "body": "﻿" + out.getvalue(),  # BOM để Excel đọc UTF-8
                 "headers": {"Content-Type": "text/csv; charset=utf-8",

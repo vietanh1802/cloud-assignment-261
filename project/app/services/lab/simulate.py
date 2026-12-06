@@ -45,12 +45,12 @@ def handler(event, context):
     try:
         body = json.loads(event.get("body") or "{}")
     except ValueError:
-        return bad("body không phải JSON")
+        return bad("body is not valid JSON")
     stage, n = body.get("stage"), body.get("students")
     if stage not in STAGES:
-        return bad("stage phải là stage1, stage2 hoặc stage3")
+        return bad("stage must be stage1, stage2 or stage3")
     if type(n) is not int or not 1 <= n <= MAX_STUDENTS:
-        return bad(f"students phải là số nguyên từ 1 đến {MAX_STUDENTS}")
+        return bad(f"students must be a whole number from 1 to {MAX_STUDENTS}")
 
     add_run(stage, students=n)
     run = "V" + uuid.uuid4().hex[:6]  # MSSV ảo mới mỗi lần, chạy lại không bị "duplicate"

@@ -69,7 +69,7 @@ def handler(event, context):
             elif code in THROTTLE_CODES:
                 return response(503, {"error": "throttled"})  # SDK đã thử lại 3 lần
             elif code == "IdempotentParameterMismatchException":
-                return response(400, {"error": "REQUEST_ID_REUSED", "message": "requestId đã dùng cho dữ liệu khác"})
+                return response(400, {"error": "REQUEST_ID_REUSED", "message": "requestId was already used for different data"})
             else:
                 raise
         time.sleep(random.uniform(0, 0.02 * 2 ** attempt))

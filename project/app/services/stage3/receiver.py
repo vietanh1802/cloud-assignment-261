@@ -65,7 +65,7 @@ def handler(event, context):
         return response(400, {"error": "BAD_REQUEST", "message": str(e)})
     rnd = cached_round()
     if rnd["status"] != "open":
-        msg = "Đợt đăng ký đã đóng" if rnd["openedAt"] else "Đợt đăng ký chưa mở"
+        msg = "Registration round is closed" if rnd["openedAt"] else "Registration round has not opened yet"
         return response(409, {"error": "ROUND_CLOSED", "message": msg})
     return accept(request_id, sid, course_id)
 

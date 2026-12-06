@@ -23,10 +23,10 @@ def fields(event, *names):
     try:
         body = json.loads(raw)
     except ValueError:
-        raise BadRequest("body không phải JSON")
+        raise BadRequest("body is not valid JSON")
     values = [body.get(k) if isinstance(body, dict) else None for k in names]
     if not all(isinstance(v, str) and v for v in values):
-        raise BadRequest("cần " + ", ".join(names))
+        raise BadRequest("required: " + ", ".join(names))
     return values
 
 

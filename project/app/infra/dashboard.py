@@ -18,9 +18,9 @@ class DashboardStack(Stack):
 
         concurrency = [functions[f].metric("ConcurrentExecutions", statistic="Maximum", label=f) for f in hot]
         concurrency.append(cw.Metric(namespace="AWS/Lambda", metric_name="ConcurrentExecutions",
-                                     statistic="Maximum", label="cả account"))
-        queue = [stage3.queue.metric_approximate_number_of_messages_visible(label="chờ", statistic="Maximum"),
-                 stage3.queue.metric_approximate_number_of_messages_not_visible(label="đang xử lý", statistic="Maximum"),
+                                     statistic="Maximum", label="whole account"))
+        queue = [stage3.queue.metric_approximate_number_of_messages_visible(label="waiting", statistic="Maximum"),
+                 stage3.queue.metric_approximate_number_of_messages_not_visible(label="in flight", statistic="Maximum"),
                  stage3.dlq.metric_approximate_number_of_messages_visible(label="DLQ", statistic="Maximum")]
         throttle = []  # đọc + ghi bị throttle của từng bảng (id metric trong một biểu đồ phải khác nhau)
         for i, s in enumerate(stages, 1):
@@ -34,7 +34,7 @@ class DashboardStack(Stack):
         errors.append(api.metric_server_error(label="API 5xx"))
 
         cw.Dashboard(self, "Dashboard", dashboard_name=NAME, widgets=[
-            [graph("Lambda concurrency", concurrency), graph("Độ dài hàng đợi Stage 3", queue)],
-            [graph("DynamoDB throttle", throttle), graph("Lỗi", errors)]])
+            [graph("Lambda concurrency", concurrency), graph("Stage 3 queue length", queue)],
+            [graph("DynamoDB throttle", throttle), graph("Errors", errors)]])
         CfnOutput(self, "DashboardUrl", value=f"https://{self.region}.console.aws.amazon.com/cloudwatch/home"
                                               f"?region={self.region}#dashboards/dashboard/{NAME}")

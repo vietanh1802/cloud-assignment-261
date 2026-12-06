@@ -12,7 +12,7 @@ def handler(event, context):
     try:
         (status,) = fields(event, "status")
         if status not in ("open", "closed"):
-            raise BadRequest("status phải là open hoặc closed")
+            raise BadRequest("status must be open or closed")
     except BadRequest as e:
         return response(400, {"error": "BAD_REQUEST", "message": str(e)})
     return response(200, set_round(status))
