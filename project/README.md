@@ -121,9 +121,9 @@ Số chỗ và Overbooking luôn đếm bản ghi `Registration` thật, không 
 Đăng nhập `admin` → menu **Demo Lab**.
 
 1. Chọn Stage 1, 2 hoặc 3: hiện sơ đồ (chỗ hỏng tô đỏ) và số liệu trực tiếp của stage đó.
-2. Bấm **Reset về 20 lớp × 50 chỗ**. Reset chạy nền (Lambda `project-lab-reset`), vì sau burst 5.000 bảng 25 WCU phải xoá hàng nghìn bản ghi, lâu hơn 30 giây của HTTP API. Trang hiện "Đang reset…" và khoá nút tới khi xong.
-3. Nhập số sinh viên ảo (tối đa 5.000), bấm **Mô phỏng mở đăng ký**: 20 Lambda `project-lab-student` (reserved concurrency 20) gửi yêu cầu vào `POST /test/<stage>/register` qua chính HTTP API trong 10 giây, khoảng 10% bấm đúp. Sinh viên ảo dồn vào C01–C20 (khoảng 100 người mỗi lớp 50 chỗ; từ 2.000 sinh viên thì đủ 20 lớp).
-4. Xem kết quả: số bản ghi / sĩ số từng lớp, Registered, Rejected, Failed, Overbooking, hàng đợi (Stage 3). Bảng **So sánh ba stage** ở cuối trang.
+2. Bấm **Reset to 20 classes × 50 seats**. Reset chạy nền (Lambda `project-lab-reset`), vì sau burst 5.000 bảng 25 WCU phải xoá hàng nghìn bản ghi, lâu hơn 30 giây của HTTP API. Trang hiện "Resetting…" và khoá nút tới khi xong.
+3. Nhập số sinh viên ảo (tối đa 5.000), bấm **Simulate round opening**: 20 Lambda `project-lab-student` (reserved concurrency 20) gửi yêu cầu vào `POST /test/<stage>/register` qua chính HTTP API trong 10 giây, khoảng 10% bấm đúp. Sinh viên ảo dồn vào C01–C20 (khoảng 100 người mỗi lớp 50 chỗ; từ 2.000 sinh viên thì đủ 20 lớp).
+4. Xem kết quả: số bản ghi / sĩ số từng lớp, Registered, Rejected, Failed, Overbooking, hàng đợi (Stage 3). Bảng **Stage comparison** ở cuối trang.
 
 Stage 1/2 không lưu kết quả từng yêu cầu, nên Rejected/Failed của hai stage này lấy từ phản hồi HTTP mà sinh viên ảo nhận (bản ghi `lab-<stage>` trong bảng Config). Mô phỏng chỉ để trình diễn; số đo trong report lấy từ k6.
 
