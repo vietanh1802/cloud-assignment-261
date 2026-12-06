@@ -168,7 +168,7 @@ def new_course(base_url, capacity=3):
     """Admin thêm lớp mã ngẫu nhiên (không sửa C01–C20 vì test khác giả định sĩ số 50)."""
     cid = new_course_id()
     r = requests.post(f"{base_url}/admin/courses", headers=headers_of("admin"), json={
-        "courseId": cid, "name": "Lớp thêm " + cid, "instructor": "GV kiểm thử", "schedule": "Thứ 7, tiết 1-3",
+        "courseId": cid, "name": "Extra class " + cid, "instructor": "Test Instructor", "schedule": "Sat, periods 1-3",
         "capacity": capacity})
     assert r.status_code == 201, r.text
     return cid

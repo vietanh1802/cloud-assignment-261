@@ -13,7 +13,7 @@ def test_login_register_logout(page, web_url, base_url):
     expect(page.get_by_test_id("student-id")).to_have_text(sid)
     course = open_course(base_url)
     page.get_by_test_id(f"register-{course}").click()
-    expect(page.get_by_test_id(f"status-{course}")).to_have_text("Đã đăng ký", timeout=30000)
+    expect(page.get_by_test_id(f"status-{course}")).to_have_text("Registered", timeout=30000)
     page.get_by_test_id("logout").click()
     expect_login_page(page)
     page.goto(web_url)

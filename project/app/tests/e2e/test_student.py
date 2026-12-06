@@ -11,8 +11,8 @@ def test_register_shows_processing_then_registered_and_remaining_drops(page, web
     login(page, web_url)
     expect(page.get_by_test_id(f"remaining-{course}")).to_contain_text(str(before))
     page.get_by_test_id(f"register-{course}").click()
-    expect(page.get_by_test_id(f"status-{course}")).to_have_text("Đang xử lý")
-    expect(page.get_by_test_id(f"status-{course}")).to_have_text("Đã đăng ký", timeout=30000)
+    expect(page.get_by_test_id(f"status-{course}")).to_have_text("Processing…")
+    expect(page.get_by_test_id(f"status-{course}")).to_have_text("Registered", timeout=30000)
     expect(page.get_by_test_id(f"remaining-{course}")).to_contain_text(str(before - 1))
 
 
@@ -21,12 +21,12 @@ def test_register_on_full_course_shows_full(page, web_url, base_url):
     login(page, web_url)
     expect(page.get_by_test_id("remaining-C20")).to_have_text("0/50")
     page.get_by_test_id("register-C20").click()
-    expect(page.get_by_test_id("status-C20")).to_have_text("Lớp đầy", timeout=30000)
+    expect(page.get_by_test_id("status-C20")).to_have_text("Class full", timeout=30000)
 
 
 def test_search_by_name_or_code(page, web_url):
     login(page, web_url)
-    page.get_by_test_id("search").fill("mạng máy")
+    page.get_by_test_id("search").fill("computer net")
     expect(page.get_by_test_id("course-row")).to_have_count(1)
     expect(page.get_by_test_id("course-row")).to_contain_text("C03")
     page.get_by_test_id("search").fill("c1")
@@ -58,4 +58,4 @@ def test_catalog_fits_phone_screen(phone, web_url, base_url):
     expect(phone.get_by_test_id(f"register-{course}")).to_be_visible()
     assert phone.evaluate("document.documentElement.scrollWidth") <= 375
     phone.get_by_test_id(f"register-{course}").tap()
-    expect(phone.get_by_test_id(f"status-{course}")).to_have_text("Đã đăng ký", timeout=30000)
+    expect(phone.get_by_test_id(f"status-{course}")).to_have_text("Registered", timeout=30000)

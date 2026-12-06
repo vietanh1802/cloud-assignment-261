@@ -11,7 +11,7 @@ def test_new_course_shows_in_catalog_and_accepts_registration(base_url, student)
     cid = new_course(base_url, capacity=3)
     r = requests.get(f"{base_url}/courses", headers=student["headers"])
     added = {c["courseId"]: c for c in r.json()["courses"]}[cid]
-    assert added["name"] == "Lớp thêm " + cid and added["remaining"] == 3 and added["capacity"] == 3
+    assert added["name"] == "Extra class " + cid and added["remaining"] == 3 and added["capacity"] == 3
     assert wait_result(base_url, register(base_url, student["id"], cid)) == "ok"
     assert courses(base_url)[cid]["remaining"] == 2
 
@@ -60,8 +60,8 @@ def test_student_list_as_csv_opens_in_excel(base_url):
     assert r.status_code == 200 and r.headers["Content-Type"].startswith("text/csv")
     assert r.content.startswith(b"\xef\xbb\xbf")  # BOM: Excel đọc đúng tiếng Việt
     rows = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig"))))
-    assert rows == [["STT", "MSSV", "Mã lớp", "Tên lớp"],
-                    ["1", sids[0], cid, "Lớp thêm " + cid], ["2", sids[1], cid, "Lớp thêm " + cid]]
+    assert rows == [["No.", "Student ID", "Class code", "Class name"],
+                    ["1", sids[0], cid, "Extra class " + cid], ["2", sids[1], cid, "Extra class " + cid]]
 
 
 def test_student_cannot_manage_courses(base_url, student):
@@ -76,9 +76,9 @@ def test_student_cannot_manage_courses(base_url, student):
 
 def test_add_rejects_existing_course_and_bad_capacity(base_url):
     admin = headers_of("admin")
-    r = requests.post(f"{base_url}/admin/courses", json={"courseId": "C01", "name": "Trùng", "capacity": 5}, headers=admin)
+    r = requests.post(f"{base_url}/admin/courses", json={"courseId": "C01", "name": "Duplicate", "capacity": 5}, headers=admin)
     assert r.status_code == 409 and r.json()["error"] == "COURSE_EXISTS"
-    assert courses(base_url)["C01"]["name"] != "Trùng"
+    assert courses(base_url)["C01"]["name"] != "Duplicate"
     for cap in (0, -1, "10", None):
         r = requests.post(f"{base_url}/admin/courses", json={"courseId": "TBAD", "name": "X", "capacity": cap}, headers=admin)
         assert r.status_code == 400
