@@ -1,5 +1,31 @@
 \section{Deployment guide}
 \label{app:deploy}
 
-\guide{Rút gọn từ \texttt{project/README.md} (nhánh \texttt{final-mini-project}): yêu cầu (Python 3.12, uv, Node.js, AWS CLI), cài đặt, chạy ở máy, \texttt{cdk deploy --all}, output (WebUrl, ApiUrl, DashboardUrl), tài khoản demo (\texttt{sv001}--\texttt{sv003} / \texttt{Demo@2026}, \texttt{admin} / \texttt{Admin@2026}), chạy test, \texttt{cdk destroy --all}. Lệnh để trong môi trường \texttt{verbatim}.}
-\todo{chép và rút gọn từ README}
+The full guide is \texttt{project/README.md} on branch \texttt{final-mini-project}. Commands are for PowerShell.
+
+\paragraph{Requirements.} Python 3.12, \texttt{uv}, Node.js 18 or later (for the CDK command line through \texttt{npx}), and the AWS CLI signed in to an account in \texttt{us-east-1} whose Lambda concurrency limit is at least 100.
+
+\paragraph{Install.}
+\begin{verbatim}
+git clone https://github.com/vietanh1802/cloud-assignment-261.git
+cd cloud-assignment-261/project
+uv venv -p 3.12 .venv; .venv\Scripts\Activate.ps1
+uv pip install -r requirements.txt
+python -m playwright install chromium
+\end{verbatim}
+
+\paragraph{Run on a laptop, without AWS.} \texttt{python app/local/server.py} starts the API on port 8000 and the web pages on port 8001, with simulated DynamoDB and SQS and a simple sign-in page.
+
+\paragraph{Deploy.}
+\begin{verbatim}
+cd app/infra
+npx -y aws-cdk@2 bootstrap aws://<account>/us-east-1   # first time only
+npx -y aws-cdk@2 deploy --all --require-approval never  # about 15 minutes
+\end{verbatim}
+The outputs \texttt{WebUrl} (stack \texttt{ProjectWeb}), \texttt{ApiUrl} (\texttt{ProjectApi}) and \texttt{DashboardUrl} (\texttt{ProjectDashboard}) give the web link, the API link and the CloudWatch dashboard. Deployment seeds 20 classes of 50 seats for each Stage and leaves the round open. The number of Stage~3 workers can be changed with \texttt{-c n=10}.
+
+\paragraph{Demo accounts.} Students \texttt{sv001}, \texttt{sv002}, \texttt{sv003} with password \texttt{Demo@2026}; the registration office \texttt{admin} with password \texttt{Admin@2026}.
+
+\paragraph{Test.} \texttt{pytest app/tests} runs the API and browser tests against a local server; setting \texttt{BASE\_URL}, \texttt{WEB\_URL}, \texttt{CLIENT\_ID} and \texttt{TEST\_KEY} from the stack outputs runs the same tests against the deployment (commands in the README).
+
+\paragraph{Remove.} \texttt{npx -y aws-cdk@2 destroy --all --force} deletes every stack and its data.

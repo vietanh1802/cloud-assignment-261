@@ -17,17 +17,27 @@
 \usepackage{fontspec}
 \setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
 \setmonofont{texgyrecursor}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic,Scale=0.90]
+\usepackage{appendixnumberbeamer}
 \usepackage{booktabs,microtype,amsmath,graphicx,xcolor,colortbl,tikz,array,etoolbox}
 \usetikzlibrary{arrows.meta,positioning}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \tikzset{stage/.style={draw=BKTemplate,fill=BKLight,rounded corners=2pt,minimum height=0.9cm,align=center,font=\small}}
 \urlstyle{same}
 \input{info}
-% Khung chờ nội dung hoặc ảnh: \placeholder{issue}{mô tả}. Thay bằng nội dung thật trước khi nộp.
-\newcommand{\placeholder}[2]{%
-\fcolorbox{BKOrange}{white}{\parbox[c][4.6cm][c]{0.94\linewidth}{\centering
-{\small\color{BKOrange}\textbf{TODO (#1)}}\par\medskip{\small #2}}}}
-\newcommand{\datasource}{\par\vfill{\fontsize{7}{8.5}\selectfont\color{gray}Source: 17 runs on AWS us-east-1, 30 Nov 2026; k6 on EC2 in the same region; DynamoDB tables at 25 WCU / 25 RCU unless stated. One run per configuration.\par}}
+% Screenshot from images/shots/<name>.png; a grey frame stands in until the capture exists.
+\newcommand{\shot}[2]{\IfFileExists{images/shots/#1.png}%
+{\includegraphics[#2]{images/shots/#1.png}}%
+{\fcolorbox{gray!50}{gray!8}{\parbox[c][3.2cm][c]{0.9\linewidth}{\centering\color{gray}\small #1}}}}
+% Diagram blocks: blue for the system, red for what breaks, green for what holds.
+\tikzset{
+  box/.style={draw=BKTemplate,fill=BKLight,rounded corners=3pt,minimum height=0.95cm,minimum width=2.1cm,align=center,font=\small},
+  bad/.style={draw=Bad,fill=Bad!8,text=Bad,rounded corners=3pt,minimum height=0.95cm,align=center,font=\small\bfseries},
+  ok/.style={draw=Good,fill=Good!8,text=Good,rounded corners=3pt,minimum height=0.95cm,align=center,font=\small\bfseries},
+  flow/.style={-{Latex[length=2.2mm]},thick,BKTemplate},
+  badflow/.style={-{Latex[length=2.2mm]},thick,Bad},
+  note/.style={font=\footnotesize,text=gray!70!black,align=center}}
+\newcommand{\takeaway}[1]{\par\vfill\begin{center}\colorbox{BKLight}{\parbox{0.92\linewidth}{\centering\strut #1\strut}}\end{center}\vspace{2pt}}
+\newcommand{\datasource}{\par{\fontsize{7}{8.5}\selectfont\color{gray}Measured: 17 runs on AWS us-east-1, 30 Nov 2026; load from k6 on EC2 in the same region; DynamoDB at 25 writes/s unless stated.\par}}
 \hypersetup{pdftitle={Designing an Elastic Course Registration System on AWS},pdfauthor={Team S3curity},pdfsubject={CO3141 mini-project}}
 \title[\DeckShortTitle]{\vspace*{0.6cm}\\\textbf{MINI-PROJECT}\\\textbf{\DeckTitle}}
 \newcommand{\CoverInformation}{%
@@ -54,11 +64,11 @@
 \titlepage
 \end{frame}
 \setbeamertemplate{background canvas}{\includegraphics[width=\paperwidth,height=\paperheight]{images/Background.pdf}}
-% Thứ tự: bài toán -> 3 vấn đề (lỗi -> khắc phục) -> kiến trúc cuối -> demo -> kết quả -> kết luận.
-% Số slide khớp với cột "Trên màn hình" của video/script.md.
-\input{content/01-problem}
-\input{content/02-design}
-\input{content/03-demo}
-\input{content/04-results}
-\input{content/05-conclusion}
+% The story in four acts: the burst -> three attempts, each fix exposing the next failure -> results -> lessons.
+\input{content/01-setup}
+\input{content/02-attempts}
+\input{content/03-results}
+\input{content/04-lessons}
+\appendix
+\input{content/05-backup}
 \end{document}

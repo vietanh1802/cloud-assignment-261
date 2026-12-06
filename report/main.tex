@@ -25,12 +25,13 @@
 \newcommand{\instructor}{\todo{tên giảng viên}}
 \newcommand{\classname}{\todo{lớp}}
 
-% \todo{...}  việc còn phải làm, in đỏ. Xoá hết trước khi nộp: grep -n "todo" main.tex chapters/*.tex
-% \guide{...} hướng dẫn cho người viết (tiếng Việt), in xám nghiêng. Xoá hết trước khi nộp.
-% \shot{...}  khung chờ ảnh chụp (#114). Thay bằng \includegraphics khi có ảnh.
+% \todo{...} marks a fact still missing (printed red). None may remain at submission: grep -n "todo" main.tex chapters/*.tex
+% \shot{name}{caption}: screenshot figures/shots/<name>.png as a figure; a grey frame stands in until it exists.
 \newcommand{\todo}[1]{{\color{red}\textbf{[TODO: #1]}}}
-\newcommand{\guide}[1]{\par{\sloppy\color{gray}\small\itshape #1\par}}
-\newcommand{\shot}[1]{\par\medskip\noindent\fbox{\parbox[c][3.5cm][c]{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\centering\color{gray}Ảnh: #1 (\#114)}}\par\medskip}
+\newcommand{\shot}[2]{\begin{figure}[H]\centering
+\IfFileExists{figures/shots/#1.png}{\includegraphics[width=0.92\linewidth,height=0.34\textheight,keepaspectratio]{figures/shots/#1.png}}%
+{\fbox{\parbox[c][3.5cm][c]{0.9\linewidth}{\centering\color{gray}#1}}}
+\caption{#2}\label{fig:#1}\end{figure}}
 \newcommand{\prework}{\par{\footnotesize\color{gray}Source: 17 runs on AWS us-east-1, 30 Nov 2026, k6 on EC2 in the same region, 20 courses $\times$ 50 seats, students arrive within 10 s, 10\% double-click, DynamoDB 25 WCU / 25 RCU unless stated, one run per configuration.}\par}
 
 \hypersetup{urlcolor=blue,linkcolor=black,citecolor=black,colorlinks=true}

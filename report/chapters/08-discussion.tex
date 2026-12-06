@@ -1,16 +1,13 @@
 \section{Discussion}
 \label{sec:discussion}
 
-\guide{Khoảng 1,5 trang.}
-
 \subsection{Trade-offs}
-\guide{Đúng và không sập đổi lấy thời gian chờ và chi phí polling. Khi nào không cần hàng đợi (database on-demand đủ cho burst). Khi nào bắt buộc (phía sau là hệ thống cố định công suất).}
-\todo{viết}
+Stage~3 exchanges speed of answer for safety. Every student gets an immediate \emph{accepted}, but the final result can take minutes during a large burst, and the pages that poll for it make Stage~3 the most expensive design per registration. For a registration system this is the right exchange: a student who waits a minute for a seat is far better off than one who gets an error, or a seat that does not exist.
+
+The queue is not always necessary. Our on-demand runs show that when the database is the only slow layer and can itself scale to the burst, a direct conditional write, as in Stage~2, is correct, fast and cheaper. The queue becomes essential when something behind the application has a fixed capacity, such as a provisioned table kept small to control cost, a rate-limited external service or an existing records system. The conditional write, on the other hand, is never optional: without it, scaling out makes the system wrong.
 
 \subsection{Limitations}
-\guide{Mỗi cấu hình chỉ đo một lần; thứ tự $N=5$ và $N=10$ ở 5k cần đo lại. Chưa đo on-demand ở 10k. Burst capacity của DynamoDB phụ thuộc thời gian nghỉ trước mỗi lần chạy. Chỉ một region (us-east-1). Đóng đợt có hiệu lực chậm tối đa 5 s. Demo Lab chỉ để minh hoạ.}
-\todo{viết}
+Each configuration was measured once, so small differences, in particular between $N=5$ and $N=10$ at 5k students, should be confirmed with repeated runs. We did not measure on-demand capacity at 10k students. DynamoDB allows short bursts above the provisioned rate when a table has been idle, so results can depend on how long a table rested before a run. All runs used one region, us-east-1. Closing a round takes effect only after up to five seconds, because the receiver caches the flag. Finally, the Demo Lab numbers illustrate the behaviour on the final deployment and are not measurements.
 
 \subsection{Future work}
-\guide{Đẩy kết quả qua WebSocket thay cho polling (giảm phần lớn chi phí Stage 3), visibility timeout ngắn hơn để cắt đuôi chờ, hàng chờ khi lớp đầy (waitlist), giới hạn tốc độ theo từng người dùng, chọn $N$ theo công suất bảng.}
-\todo{viết}
+The largest share of Stage~3's cost is polling; pushing the result to the browser over a WebSocket would remove most of it. A shorter visibility timeout, tuned to the worker's real retry time, would cut the long tail of waiting. A waitlist would give students in a full class something better than a refusal. Per-student rate limits would protect the queue from scripted clicking. And $N$ could be derived from the capacity of the protected layer instead of being fixed at deploy time.
