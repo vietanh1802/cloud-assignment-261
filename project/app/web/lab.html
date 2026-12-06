@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Demo Lab</title>
+  <title>Demo Lab – Course Registration</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="config.js"></script>
   <script src="js/api.js"></script>
@@ -11,92 +11,108 @@
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
 </head>
 <body class="bg-gray-50 text-gray-800">
-  <main class="max-w-4xl mx-auto p-4" x-data="lab()">
-    <h1 class="text-lg font-semibold mb-3">Demo Lab</h1>
+  <main class="max-w-5xl mx-auto px-4 py-6" x-data="lab()">
+    <h1 class="text-xl font-semibold mb-4">Demo Lab</h1>
 
-    <div class="flex flex-wrap gap-2 mb-3 text-sm">
+    <div class="flex flex-wrap gap-2 mb-3">
       <template x-for="[id, name] in STAGES" :key="id">
-        <button class="px-3 py-1 border rounded" :class="stage === id ? 'bg-gray-800 text-white' : 'bg-white'"
+        <button class="px-3 py-1.5 rounded-md border text-sm font-medium"
+                :class="stage === id ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'"
                 :data-testid="'lab-stage-' + id" @click="pick(id)" x-text="name"></button>
       </template>
     </div>
 
-    <div class="bg-white border p-4 text-sm mb-3">
-      <p class="mb-2" x-text="NOTES[stage]"></p>
+    <div class="bg-white border border-gray-200 rounded-lg p-4 text-sm mb-3">
+      <p class="mb-3" x-text="NOTES[stage]"></p>
       <a :href="'img/' + stage + '.png'" target="_blank">
-        <img class="w-full max-h-96 object-contain" data-testid="lab-diagram" :src="'img/' + stage + '.png'" alt="Sơ đồ kiến trúc">
+        <img class="w-full max-h-96 object-contain" data-testid="lab-diagram" :src="'img/' + stage + '.png'" alt="Architecture diagram">
       </a>
     </div>
 
-    <div class="bg-white border p-4 text-sm mb-3 flex flex-wrap items-center gap-2" id="controls">
-      <button class="px-3 py-1 border rounded bg-white disabled:text-gray-300" data-testid="lab-reset"
-              :disabled="busy || s?.resetting" @click="reset()">Reset về 20 lớp × 50 chỗ</button>
-      <input type="number" min="1" max="5000" step="100" class="w-24 border rounded px-2 py-1"
-             data-testid="lab-sim-students" x-model.number="students">
-      <button class="px-3 py-1 border rounded bg-gray-800 text-white disabled:bg-gray-400" data-testid="lab-simulate"
-              :disabled="busy || s?.resetting" @click="simulate()">Mô phỏng mở đăng ký</button>
-      <span class="text-gray-500" data-testid="lab-resetting" x-show="s?.resetting">Đang reset…</span>
-      <span class="text-gray-500" data-testid="lab-sim-message" x-show="message" x-text="message"></span>
-      <span class="text-red-600" data-testid="lab-error" x-show="error" x-text="error"></span>
+    <div class="bg-white border border-gray-200 rounded-lg p-4 text-sm mb-3" id="controls">
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="text-gray-500" for="sim-students">Students</label>
+        <input id="sim-students" type="number" min="1" max="5000" step="100"
+               class="w-24 border border-gray-300 rounded-md px-2 py-1.5 text-sm focus:outline-none focus:border-indigo-500"
+               data-testid="lab-sim-students" x-model.number="students">
+        <button class="px-3 py-1.5 rounded-md bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                data-testid="lab-simulate" :disabled="busy || s?.resetting" @click="simulate()">Simulate round opening</button>
+        <button class="sm:ml-auto px-3 py-1.5 rounded-md border border-gray-300 bg-white text-gray-700 text-sm font-medium hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                data-testid="lab-reset" :disabled="busy || s?.resetting" @click="reset()">Reset to 20 classes × 50 seats</button>
+      </div>
+      <div class="mt-2 flex flex-wrap gap-x-3" x-show="s?.resetting || message || error">
+        <span class="text-gray-500" data-testid="lab-resetting" x-show="s?.resetting">Resetting…</span>
+        <span class="text-gray-500" data-testid="lab-sim-message" x-show="message" x-text="message"></span>
+        <span class="text-red-600" data-testid="lab-error" x-show="error" x-text="error"></span>
+      </div>
     </div>
 
-    <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 mb-3 text-sm" x-show="s">
+    <p class="text-sm text-gray-500 mb-3" x-show="!s">Loading…</p>
+    <div class="grid grid-cols-2 gap-3 mb-3 text-sm" :class="stage === 'stage3' ? 'sm:grid-cols-6' : 'sm:grid-cols-5'" x-show="s">
       <template x-for="[key, label] in METRICS" :key="key">
-        <div class="bg-white border p-3">
+        <div class="bg-white border border-gray-200 rounded-lg p-3"
+             :class="key === 'overbooking' && s?.overbooking ? 'border-red-300 bg-red-50' : ''">
           <div class="text-gray-500" x-text="label"></div>
-          <div class="text-xl font-semibold" :class="key === 'overbooking' && s?.overbooking ? 'text-red-600' : ''"
+          <div class="text-3xl font-semibold tabular-nums mt-1" :class="key === 'overbooking' && s?.overbooking ? 'text-red-600' : ''"
                :data-testid="'lab-' + key" x-text="s?.[key]"></div>
         </div>
       </template>
-      <div class="bg-white border p-3" x-show="stage === 'stage3'" data-testid="lab-queue-box">
-        <div class="text-gray-500">Hàng đợi</div>
-        <div class="text-xl font-semibold" data-testid="lab-queue" x-text="s?.queue"></div>
+      <div class="bg-white border border-gray-200 rounded-lg p-3" x-show="stage === 'stage3'" data-testid="lab-queue-box">
+        <div class="text-gray-500">Queue</div>
+        <div class="text-3xl font-semibold tabular-nums mt-1" data-testid="lab-queue" x-text="s?.queue"></div>
       </div>
     </div>
 
-    <div class="bg-white border p-4 text-sm mb-3" x-show="s">
-      <div class="text-gray-500 mb-2">Số bản ghi đăng ký / sĩ số từng lớp</div>
-      <div class="grid grid-cols-4 sm:grid-cols-10 gap-1">
+    <div class="bg-white border border-gray-200 rounded-lg p-4 text-sm mb-3" x-show="s">
+      <h2 class="font-semibold mb-2">Registrations / capacity per class</h2>
+      <div class="grid grid-cols-4 sm:grid-cols-10 gap-2">
         <template x-for="c in s?.courses || []" :key="c.courseId">
-          <div class="border px-1 py-1 text-center" :class="c.registered > c.capacity ? 'border-red-500 text-red-600' : ''">
+          <div class="border rounded-md px-1 py-1.5 text-center"
+               :class="c.registered > c.capacity ? 'border-red-300 bg-red-50 text-red-700' : 'border-gray-200'">
             <div class="text-xs text-gray-500" x-text="c.courseId"></div>
-            <div :data-testid="'lab-course-' + c.courseId" x-text="c.registered + '/' + c.capacity"></div>
+            <div class="font-medium tabular-nums" :data-testid="'lab-course-' + c.courseId" x-text="c.registered + '/' + c.capacity"></div>
           </div>
         </template>
       </div>
-      <p class="text-xs text-gray-500 mt-2" x-show="stage !== 'stage3'">Rejected và Failed của Stage 1/2 lấy từ kết quả mô phỏng (bảng của stage không lưu).</p>
+      <p class="text-xs text-gray-500 mt-2" x-show="stage !== 'stage3'">Rejected and Failed for Stage 1/2 come from the simulation results (the stage tables do not store them).</p>
     </div>
 
-    <div class="bg-white border p-4 text-sm overflow-x-auto">
-      <div class="text-gray-500 mb-2">So sánh ba stage</div>
-      <table class="w-full" data-testid="lab-compare">
-        <thead><tr class="text-left text-gray-500">
-          <th class="py-1"></th>
-          <template x-for="r in rows" :key="r.stage"><th class="py-1" x-text="r.stage.replace('stage', 'Stage ')"></th></template>
-        </tr></thead>
+    <div class="bg-white border border-gray-200 rounded-lg overflow-x-auto">
+      <h2 class="font-semibold text-sm px-3 pt-3 pb-2">Stage comparison</h2>
+      <table class="w-full text-sm" data-testid="lab-compare">
+        <thead class="bg-gray-50 text-gray-500">
+          <tr>
+            <th class="px-3 py-2"></th>
+            <template x-for="r in rows" :key="r.stage">
+              <th class="px-3 py-2 font-medium text-right whitespace-nowrap" x-text="STAGE_NAMES[r.stage] || r.stage"></th>
+            </template>
+          </tr>
+        </thead>
         <tbody>
           <template x-for="[key, label] in METRICS" :key="key">
-            <tr class="border-t">
-              <td class="py-1 text-gray-500" x-text="label"></td>
+            <tr class="border-t border-gray-100">
+              <td class="px-3 py-2 text-gray-500" x-text="label"></td>
               <template x-for="r in rows" :key="r.stage">
-                <td class="py-1" :class="key === 'overbooking' && r.overbooking ? 'text-red-600 font-semibold' : ''"
+                <td class="px-3 py-2 text-right text-lg font-semibold tabular-nums" :class="key === 'overbooking' && r.overbooking ? 'text-red-600' : ''"
                     :data-testid="'compare-' + r.stage + '-' + key" x-text="r[key]"></td>
               </template>
             </tr>
           </template>
         </tbody>
       </table>
+      <p class="px-3 py-3 text-sm text-gray-500" x-show="!rows.length">Loading…</p>
     </div>
   </main>
   <script>
     const STAGES = [['stage1', 'Stage 1 – Naive'], ['stage2', 'Stage 2 – Atomic'], ['stage3', 'Stage 3 – Buffered']];
+    const STAGE_NAMES = Object.fromEntries(STAGES);
     const NOTES = {
-      stage1: 'Đọc số chỗ rồi mới ghi, hai bước rời nhau: chạy song song thì lớp nhận quá sĩ số (Overbooking).',
-      stage2: 'Ghi nguyên tử thẳng vào bảng provisioned: burst vượt khả năng ghi của bảng, yêu cầu bị throttle (Failed).',
-      stage3: 'Nhận yêu cầu vào hàng đợi, N worker ghi nguyên tử: đúng sĩ số, không lỗi, đổi lại phải chờ kết quả.',
+      stage1: 'Reads the seat count, then writes in a separate step. Under concurrent requests a class takes more students than its capacity (Overbooking).',
+      stage2: 'Writes atomically straight to a provisioned table. A burst exceeds the table\'s write capacity and requests get throttled (Failed).',
+      stage3: 'Requests go into a queue and N workers write atomically: capacity holds and nothing fails, but students wait for the result.',
     };
-    const LOAD_ERROR = 'Không tải được số liệu';
-    const METRICS = [['students', 'Sinh viên ảo'], ['registered', 'Registered'], ['rejected', 'Rejected'],
+    const LOAD_ERROR = 'Could not load the numbers';
+    const METRICS = [['students', 'Students'], ['registered', 'Registered'], ['rejected', 'Rejected'],
                      ['failed', 'Failed'], ['overbooking', 'Overbooking']];
 
     function lab() {
@@ -131,11 +147,11 @@
           this.error = this.message = '';
           try {
             const r = await api('POST', '/lab/simulate', { stage: this.stage, students: this.students });
-            this.message = `Đã chạy ${r.lambdas} Lambda, ${r.students} sinh viên ảo bấm trong 10 giây`;
+            this.message = `Started ${r.lambdas} Lambdas: ${r.students} simulated students click within 10 seconds`;
             await this.load();
             await this.loadCompare();
           } catch (e) {
-            this.error = e.data?.message || 'Không chạy được mô phỏng';
+            this.error = e.data?.message || 'Could not run the simulation';
           }
           this.busy = false;
         },
@@ -146,7 +162,7 @@
             await this.load();
             await this.loadCompare();
           } catch (e) {
-            this.error = 'Không reset được';
+            this.error = 'Could not reset';
           }
           this.busy = false;
         },

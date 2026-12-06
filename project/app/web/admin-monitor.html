@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Theo dõi</title>
+  <title>Monitor – Course Registration</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="config.js"></script>
   <script src="js/api.js"></script>
@@ -11,44 +11,47 @@
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
 </head>
 <body class="bg-gray-50 text-gray-800">
-  <main class="max-w-4xl mx-auto p-4" x-data="monitor()">
-    <div class="flex items-baseline mb-3">
-      <h1 class="text-lg font-semibold mr-auto">Theo dõi đợt đăng ký</h1>
-      <a class="text-sm underline text-gray-500" target="_blank" data-testid="monitor-dashboard"
+  <main class="max-w-5xl mx-auto px-4 py-6" x-data="monitor()">
+    <div class="flex items-baseline mb-4">
+      <h1 class="text-xl font-semibold mr-auto">Monitor</h1>
+      <a class="text-sm text-indigo-600 hover:underline" target="_blank" data-testid="monitor-dashboard"
          :href="m.dashboardUrl">CloudWatch dashboard</a>
     </div>
-    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-4 text-sm">
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4 text-sm">
       <template x-for="[key, label] in tiles">
-        <div class="bg-white border p-3">
+        <div class="bg-white border border-gray-200 rounded-lg p-3">
           <div class="text-gray-500" x-text="label"></div>
-          <div class="text-xl font-semibold" :data-testid="'monitor-' + key" x-text="show(key)"
+          <div class="text-2xl font-semibold tabular-nums mt-1" :data-testid="'monitor-' + key" x-text="show(key)"
                :class="key === 'overbooking' && m.overbooking > 0 ? 'text-red-600' : ''"></div>
         </div>
       </template>
     </div>
-    <div class="bg-white border p-4 text-sm">
+    <div class="bg-white border border-gray-200 rounded-lg p-4 text-sm">
+      <h2 class="font-semibold mb-2">Registrations per class</h2>
       <template x-for="c in m.courses || []" :key="c.courseId">
         <div class="grid grid-cols-[3rem_1fr_4rem] sm:grid-cols-[3rem_14rem_1fr_4rem] gap-2 items-center py-1" data-testid="monitor-row">
-          <span x-text="c.courseId"></span>
-          <span class="hidden sm:block truncate text-gray-500" x-text="c.name"></span>
-          <div class="h-2 bg-gray-100"><div class="h-2 bg-gray-700" :style="`width: ${Math.min(100, 100 * c.registered / c.capacity)}%`"></div></div>
-          <span class="text-right" :data-testid="'fill-' + c.courseId" x-text="`${c.registered}/${c.capacity}`"></span>
+          <span class="text-gray-500" x-text="c.courseId"></span>
+          <span class="hidden sm:block truncate" x-text="c.name"></span>
+          <div class="h-2 rounded-full bg-gray-100"><div class="h-2 rounded-full" :class="c.registered > c.capacity ? 'bg-red-500' : 'bg-indigo-500'"
+               :style="`width: ${Math.min(100, 100 * c.registered / c.capacity)}%`"></div></div>
+          <span class="text-right tabular-nums" :data-testid="'fill-' + c.courseId" x-text="`${c.registered}/${c.capacity}`"></span>
         </div>
       </template>
+      <p class="text-gray-500" x-show="!m.courses && !error">Loading…</p>
       <p class="text-red-600" x-show="error" x-text="error"></p>
     </div>
-    <p class="text-xs text-gray-500 mt-2">Tự cập nhật mỗi 2 giây. Số chỗ đếm từ bản ghi đăng ký thật.</p>
+    <p class="text-xs text-gray-500 mt-2">Updates every 2 seconds. Seat counts come from the actual registration records.</p>
   </main>
   <script>
     function monitor() {
       return {
         m: {}, error: '',
-        tiles: [['queue', 'Đang chờ xử lý'], ['eta', 'Ước tính xử lý hết'], ['registered', 'Registered'],
+        tiles: [['queue', 'Queue'], ['eta', 'Time to clear queue'], ['registered', 'Registered'],
                 ['rejected', 'Rejected'], ['failed', 'Failed'], ['overbooking', 'Overbooking']],
         init() { this.load(); setInterval(() => this.load(), 2000); },
         async load() {
           try { this.m = await api('GET', '/admin/monitor'); this.error = ''; }
-          catch (e) { this.error = 'Không tải được số liệu'; }
+          catch (e) { this.error = 'Could not load the numbers'; }
         },
         show(key) {
           const v = this.m[key];

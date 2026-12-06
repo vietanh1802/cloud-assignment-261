@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Yêu cầu lỗi</title>
+  <title>Failed requests – Course Registration</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="config.js"></script>
   <script src="js/api.js"></script>
@@ -11,38 +11,42 @@
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
 </head>
 <body class="bg-gray-50 text-gray-800">
-  <main class="max-w-4xl mx-auto p-4" x-data="failed()">
-    <h1 class="text-lg font-semibold mb-3">Yêu cầu lỗi</h1>
-    <div class="bg-white border p-4 text-sm">
-      <div class="flex flex-wrap items-center gap-3 mb-3">
-        <span><span data-testid="failed-count" x-text="items.length"></span> yêu cầu trong DLQ</span>
-        <button class="px-3 py-1 border rounded bg-gray-800 text-white disabled:bg-gray-300" data-testid="failed-redrive"
-                :disabled="busy || !items.length" @click="redrive()">Xử lý lại</button>
-        <button class="px-3 py-1 border rounded bg-white" data-testid="failed-reload" :disabled="busy" @click="load()">Tải lại</button>
-        <span class="text-gray-500" data-testid="failed-moved" x-show="moved !== null" x-text="`Đã đưa ${moved} yêu cầu về hàng đợi`"></span>
-      </div>
-      <p class="text-xs text-gray-500 mb-3">Yêu cầu worker xử lý thất bại 5 lần sẽ vào DLQ. Xử lý lại không tạo đăng ký trùng.</p>
-      <div class="overflow-x-auto">
-        <table class="w-full">
-          <thead class="text-left text-gray-500 border-b">
-            <tr><th class="py-1">Mã yêu cầu</th><th>MSSV</th><th>Lớp</th><th>Lần nhận</th><th>Thời điểm</th></tr>
-          </thead>
-          <tbody>
-            <template x-for="it in items" :key="it.messageId">
-              <tr class="border-b" data-testid="failed-row" :data-request-id="it.requestId">
-                <td class="py-1 font-mono text-xs" x-text="it.requestId || '—'"></td>
-                <td x-text="it.studentId || '—'"></td>
-                <td x-text="it.courseId || '—'"></td>
-                <td x-text="it.receiveCount"></td>
-                <td x-text="new Date(it.sentAt).toLocaleString('vi-VN')"></td>
-              </tr>
-            </template>
-          </tbody>
-        </table>
-      </div>
-      <p class="text-gray-500 mt-3" data-testid="failed-empty" x-show="loaded && !items.length">Không có yêu cầu lỗi.</p>
-      <p class="text-red-600 mt-2" data-testid="failed-error" x-show="error" x-text="error"></p>
+  <main class="max-w-5xl mx-auto px-4 py-6" x-data="failed()">
+    <h1 class="text-xl font-semibold mb-4">Failed requests</h1>
+    <div class="flex flex-wrap items-center gap-3 mb-2 text-sm">
+      <span><span class="font-semibold" data-testid="failed-count" x-text="items.length"></span> requests in the DLQ</span>
+      <button class="px-3 py-1.5 rounded-md bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              data-testid="failed-redrive" :disabled="busy || !items.length" @click="redrive()">Retry all</button>
+      <button class="px-3 py-1.5 rounded-md border border-gray-300 bg-white text-gray-700 text-sm font-medium hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              data-testid="failed-reload" :disabled="busy" @click="load()">Reload</button>
+      <span class="text-gray-500" data-testid="failed-moved" x-show="moved !== null" x-text="`Moved ${moved} requests back to the queue`"></span>
     </div>
+    <p class="text-xs text-gray-500 mb-3">A request that fails in the worker 5 times goes to the DLQ. Retrying does not create duplicate registrations.</p>
+    <div class="bg-white border border-gray-200 rounded-lg overflow-x-auto" x-show="items.length">
+      <table class="w-full text-sm">
+        <thead class="bg-gray-50 text-left text-gray-500">
+          <tr>
+            <th class="px-3 py-2 font-medium">Request ID</th><th class="px-3 py-2 font-medium">Student ID</th>
+            <th class="px-3 py-2 font-medium">Class</th><th class="px-3 py-2 font-medium">Attempts</th><th class="px-3 py-2 font-medium">Sent at</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="it in items" :key="it.messageId">
+            <tr class="border-t border-gray-100" data-testid="failed-row" :data-request-id="it.requestId">
+              <td class="px-3 py-2 font-mono text-xs" x-text="it.requestId || '—'"></td>
+              <td class="px-3 py-2" x-text="it.studentId || '—'"></td>
+              <td class="px-3 py-2" x-text="it.courseId || '—'"></td>
+              <td class="px-3 py-2 tabular-nums" x-text="it.receiveCount"></td>
+              <td class="px-3 py-2 whitespace-nowrap" x-text="new Date(it.sentAt).toLocaleString('en-GB')"></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+    <p class="text-sm text-gray-500" x-show="!loaded">Loading…</p>
+    <p class="bg-white border border-gray-200 rounded-lg p-4 text-sm text-gray-500" data-testid="failed-empty"
+       x-show="loaded && !items.length">No failed requests.</p>
+    <p class="text-sm text-red-600 mt-3" data-testid="failed-error" x-show="error" x-text="error"></p>
   </main>
   <script>
     function failed() {
@@ -54,7 +58,7 @@
             this.items = (await api('GET', '/admin/failed')).failed;
             this.error = '';
           } catch (e) {
-            this.error = 'Không tải được danh sách';
+            this.error = 'Could not load the list';
           }
           this.loaded = true;
         },
@@ -64,7 +68,7 @@
             this.moved = (await api('POST', '/admin/failed/redrive')).moved;
             await this.load();
           } catch (e) {
-            this.error = 'Không xử lý lại được';
+            this.error = 'Could not retry the requests';
           }
           this.busy = false;
         },
