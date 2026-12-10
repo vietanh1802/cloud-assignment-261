@@ -1,4 +1,4 @@
-"""Stage 3: GET /status/{requestId} trả kết quả xử lý (processing | ok | full | duplicate)."""
+"""Stage 3: GET /status/{requestId} returns processing status (processing | ok | full | duplicate)."""
 
 from common.api import response
 from common.aws import REQUESTS, ddb

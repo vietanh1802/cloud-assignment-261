@@ -1,13 +1,13 @@
-"""Lấy số CloudWatch trong khung giờ của từng lần đo, ghi cloudwatch.json vào thư mục kết quả.
+"""Fetch CloudWatch metrics for each run's time window and write cloudwatch.json into the result directory.
 
-    python fetch_cloudwatch.py "../loadtest/results/*"              # tên tài nguyên lấy từ stack ghi trong meta.json
+    python fetch_cloudwatch.py "../loadtest/results/*"              # resource names read from the stack recorded in meta.json
     python fetch_cloudwatch.py "../loadtest/results/*_v3_*" --stack ProjectV3
 
-Tài nguyên (Lambda, HTTP API, SQS, bảng DynamoDB) đọc từ output của stack (CONTRACT.md), nên phải chạy
-**trước khi destroy stack**, và sau khi đo ít nhất 3–5 phút (CloudWatch có độ trễ).
+Resources (Lambda, HTTP API, SQS, DynamoDB tables) are read from stack outputs (CONTRACT.md), so this must be run
+**before destroying the stacks**, and at least 3–5 minutes after the test (due to CloudWatch metric delay).
 
-Khung giờ = từ phút bắt đầu chạy k6 tới phút kết thúc lần đo (số liệu CloudWatch theo từng phút). Để các lần
-đo không lẫn số của nhau, chạy run.py với --cooldown và --gap (vd. 70 giây) giữa các lần đo.
+Time window = from the minute k6 started to the minute the run ended (CloudWatch metrics have 1-minute granularity).
+To prevent metrics from overlapping across runs, invoke run.py with --cooldown and --gap (e.g., 70 seconds) between runs.
 """
 
 import argparse
@@ -40,7 +40,7 @@ class Fetcher:
         return self._outputs[stack]
 
     def total(self, namespace, metric, dims, stat, start, end):
-        """Gộp các datapoint 1 phút trong khung giờ: Sum -> cộng, Maximum/pXX -> lớn nhất, còn lại -> trung bình."""
+        """Aggregate 1-minute datapoints over the time window: Sum -> sum, Maximum/pXX -> max, others -> average."""
         resp = self.cw.get_metric_data(
             MetricDataQueries=[{"Id": "m", "MetricStat": {
                 "Metric": {"Namespace": namespace, "MetricName": metric,
@@ -105,7 +105,7 @@ def fetch_run(f, d, stack):
     meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
     stack = stack or meta.get("stack")
     if not stack:
-        raise SystemExit(f"{d.name}: meta.json không có 'stack', truyền --stack")
+        raise SystemExit(f"{d.name}: meta.json does not contain 'stack', pass --stack")
     out = f.outputs(stack)
     start = minute_floor(datetime.fromisoformat(meta.get("k6StartedAt") or meta["startedAt"]))
     end = minute_floor(datetime.fromisoformat(meta["endedAt"])) + timedelta(minutes=1)
@@ -113,7 +113,7 @@ def fetch_run(f, d, stack):
     tables = {role: f.table(out[key], start, end) for role, key in
               [("courses", "CoursesTable"), ("registrations", "RegistrationsTable"), ("requests", "RequestsTable")]
               if key in out}
-    # Chế độ capacity lúc đo (meta.json), không phải lúc lấy số: bảng có thể đã đổi sang on-demand sau đó.
+    # Use capacity mode at test time (meta.json), not fetch time: the table may have been switched to on-demand afterward.
     for role, t in tables.items():
         if role == "requests":
             t.update(onDemand=True, wcu=0, rcu=0)
@@ -121,7 +121,7 @@ def fetch_run(f, d, stack):
             t.update(onDemand=meta["capacityMode"] == "on-demand", wcu=meta.get("wcu") or 0, rcu=meta.get("rcu") or 0)
     totals = {k: sum(t[k] for t in tables.values())
               for k in ("consumedWcu", "consumedRcu", "writeThrottleEvents", "readThrottleEvents")}
-    # Bảng của bản 1–2 dùng chung: chỉ tính Lambda của đúng phiên bản đang đo (+ GET /courses).
+    # Versions 1–2 share tables: only include Lambda functions belonging to the tested version (+ GET /courses).
     names = out.get("FunctionNames", "").split(",")
     names = [n for n in names if f"-v{meta['version']}-" in n or "courses" in n] if stack == "ProjectV12" else names
     return {
@@ -136,10 +136,10 @@ def fetch_run(f, d, stack):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("runs", nargs="+", help="thư mục kết quả (chấp nhận mẫu glob)")
-    p.add_argument("--stack", help="mặc định: stack ghi trong meta.json của từng lần đo")
+    p.add_argument("runs", nargs="+", help="result directories (glob patterns accepted)")
+    p.add_argument("--stack", help="default: stack recorded in each run's meta.json")
     p.add_argument("--region", default="us-east-1")
-    p.add_argument("--force", action="store_true", help="ghi đè cloudwatch.json đã có")
+    p.add_argument("--force", action="store_true", help="overwrite existing cloudwatch.json")
     args = p.parse_args()
 
     f = Fetcher(args.region)
@@ -147,13 +147,13 @@ def main():
     for d in dirs:
         out = d / "cloudwatch.json"
         if out.exists() and not args.force:
-            print(f"bỏ qua {d.name} (đã có cloudwatch.json, dùng --force để ghi đè)")
+            print(f"skipping {d.name} (cloudwatch.json already exists, use --force to overwrite)")
             continue
         data = fetch_run(f, d, args.stack)
         out.write_text(json.dumps(data, indent=2), encoding="utf-8")
         ddb = data["dynamodb"]
-        print(f"{d.name}: WCU {ddb['consumedWcu']:.0f}, throttle {ddb['writeThrottleEvents']:.0f}, "
-              f"Lambda {sum(l['invocations'] for l in data['lambda'].values()):.0f} lần gọi")
+        print(f"{d.name}: WCU {ddb['consumedWcu']:.0f}, throttles {ddb['writeThrottleEvents']:.0f}, "
+              f"Lambda {sum(l['invocations'] for l in data['lambda'].values()):.0f} invocations")
 
 
 if __name__ == "__main__":

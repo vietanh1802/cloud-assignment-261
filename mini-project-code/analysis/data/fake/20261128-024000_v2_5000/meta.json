@@ -10,7 +10,7 @@
   "target": "fake",
   "table": null,
   "capacityMode": "provisioned",
-  "note": "SỐ LIỆU GIẢ (make_fake_data.py)",
+  "note": "SYNTHETIC DATA (make_fake_data.py)",
   "startedAt": "2026-11-28T02:40:00+00:00",
   "k6EndedAt": "2026-11-28T02:40:16+00:00",
   "endedAt": "2026-11-28T02:40:16+00:00",

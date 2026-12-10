@@ -21,7 +21,7 @@ def free_port():
 
 @pytest.fixture(scope="session")
 def local_server():
-    """BASE_URL/WEB_URL có sẵn thì dùng (link AWS); không thì bật server ở máy."""
+    """Use BASE_URL/WEB_URL if provided (AWS URLs); otherwise start the local server."""
     if os.environ.get("BASE_URL"):
         yield os.environ["BASE_URL"].rstrip("/"), os.environ.get("WEB_URL", "").rstrip("/")
         return
@@ -38,7 +38,7 @@ def local_server():
         except requests.ConnectionError:
             if proc.poll() is not None or time.time() > deadline:
                 proc.kill()
-                raise RuntimeError("server ở máy không khởi động được")
+                raise RuntimeError("local server failed to start")
             time.sleep(0.2)
     yield base, f"http://127.0.0.1:{web_port}"
     proc.terminate()
@@ -63,7 +63,7 @@ def student():
 
 @pytest.fixture
 def reopen_round(base_url):
-    """Test đổi đợt đăng ký: xong thì mở lại để test khác đăng ký được."""
+    """For tests that change the registration round: reopen it afterwards so other tests can register."""
     yield
     set_round(base_url, "open")
     wait_round(base_url, "open")

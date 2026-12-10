@@ -18,7 +18,7 @@ def test_admin_runs_simulation_and_sees_numbers_change(page, web_url, base_url):
     expect(page.get_by_test_id("lab-students")).to_have_text("100")
     expect(page.get_by_test_id("lab-course-C01")).to_have_text(re.compile(r"^[1-9]\d*/50$"), timeout=15000)
     expect(page.get_by_test_id("compare-stage1-students")).to_have_text("100", timeout=15000)
-    lab_wait(base_url, "stage1", 100)  # xong hẳn rồi mới sang test khác
+    lab_wait(base_url, "stage1", 100)  # wait until completely finished before moving to the next test
     lab_reset(base_url, "stage1")
 
 

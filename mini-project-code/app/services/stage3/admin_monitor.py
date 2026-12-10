@@ -1,7 +1,7 @@
-"""Admin: GET /admin/monitor, số liệu đợt đăng ký của Stage 3 (trang Theo dõi tự tải lại).
+"""Admin: GET /admin/monitor, Stage 3 registration round metrics (auto-refreshed by the Monitor page).
 
-Thời gian ước tính = độ dài hàng đợi ÷ tốc độ xử lý trong ~10 s gần nhất (số Request đã có kết quả
-tăng bao nhiêu giữa các lần gọi; mẫu giữ trong bộ nhớ của container).
+Estimated time = queue length / processing rate over the last ~10 s (change in completed Request count
+between polls; samples are kept in container memory).
 """
 
 import os
@@ -15,7 +15,7 @@ WINDOW = 10
 REGION = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or "us-east-1"
 DASHBOARD_URL = (f"https://{REGION}.console.aws.amazon.com/cloudwatch/home?region={REGION}"
                  f"#dashboards/dashboard/{os.environ.get('DASHBOARD_NAME', 'project-261')}")
-_samples = []  # (thời điểm, số Request đã xử lý)
+_samples = []  # (timestamp, completed Request count)
 
 
 def processing_rate(done):
@@ -36,5 +36,5 @@ def handler(event, context):
     eta = 0 if queue == 0 else round(queue / rate, 1) if rate else None
     return response(200, {
         **stats, "rejected": totals["full"] + totals["duplicate"],
-        "failed": totals["failed"] + queue_length(DLQ_URL),  # DLQ: lỗi quá 5 lần, chưa xử lý lại
+        "failed": totals["failed"] + queue_length(DLQ_URL),  # DLQ: failed > 5 times, not yet redriven
         "queue": queue, "rate": rate and round(rate, 1), "eta": eta, "dashboardUrl": DASHBOARD_URL})

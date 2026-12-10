@@ -1,7 +1,7 @@
-"""Gọi API Stage 3 (dùng chung cho test API và Playwright).
+"""Stage 3 API helpers (shared by API and Playwright tests).
 
-Ở máy: token giả (JWT không ký), mã kiểm thử "local".
-Trên AWS: đặt CLIENT_ID (app client Cognito) để lấy token thật của tài khoản demo, TEST_KEY = mã kiểm thử.
+Local: fake token (unsigned JWT), test key "local".
+AWS: set CLIENT_ID (Cognito app client) to fetch real tokens for demo accounts, and TEST_KEY for the test key.
 """
 
 import base64
@@ -18,12 +18,12 @@ from playwright.sync_api import expect
 
 TEST_KEY = os.environ.get("TEST_KEY", "local")
 CLIENT_ID = os.environ.get("CLIENT_ID")
-# Giống infra/auth.py
+# Same as infra/auth.py
 DEMO_USERS = {"sv001": "Demo@2026", "sv002": "Demo@2026", "sv003": "Demo@2026", "admin": "Admin@2026"}
 
 
 def fake_token(username, groups=()):
-    """Token giả cho server ở máy: JWT không ký, server chỉ đọc claims."""
+    """Fake token for the local server: unsigned JWT whose claims the server reads directly."""
     enc = lambda d: base64.urlsafe_b64encode(json.dumps(d).encode()).rstrip(b"=").decode()
     claims = {"sub": username, "cognito:username": username, "cognito:groups": list(groups)}
     return f"{enc({'alg': 'none'})}.{enc(claims)}."
@@ -41,7 +41,7 @@ def token_of(username):
 
 
 def new_student(i=0):
-    """Ở máy: MSSV ngẫu nhiên. Trên AWS chỉ có tài khoản demo sv001..sv003."""
+    """Local: random student ID. On AWS, only demo accounts sv001..sv003 exist."""
     return f"sv00{i + 1}" if CLIENT_ID else "S" + uuid.uuid4().hex[:8]
 
 
@@ -50,7 +50,7 @@ def headers_of(sid):
 
 
 def register(base_url, sid, course_id, request_id=None):
-    """Đăng ký qua route sinh viên (studentId lấy từ token)."""
+    """Register via the student route (studentId is taken from the token)."""
     request_id = request_id or str(uuid.uuid4())
     r = requests.post(f"{base_url}/register", json={"requestId": request_id, "courseId": course_id},
                       headers=headers_of(sid))
@@ -59,7 +59,7 @@ def register(base_url, sid, course_id, request_id=None):
 
 
 def register_by_key(base_url, sid, course_id, stage="stage3", request_id=None):
-    """Đăng ký qua route kiểm thử: studentId tuỳ ý, dùng để tạo tải hoặc lấp đầy lớp."""
+    """Register via the test route: arbitrary studentId, used to generate load or fill a class."""
     request_id = request_id or str(uuid.uuid4())
     r = requests.post(f"{base_url}/test/{stage}/register", headers={"x-test-key": TEST_KEY},
                       json={"requestId": request_id, "studentId": sid, "courseId": course_id})
@@ -78,7 +78,7 @@ def cancel(base_url, sid, course_id):
 
 
 def clean_demo_students(base_url):
-    """Trên AWS chỉ có sv001..sv003: huỷ hết đăng ký cũ để chạy lại không gặp "duplicate"."""
+    """On AWS only sv001..sv003 exist: cancel existing registrations so reruns do not hit "duplicate"."""
     for sid in DEMO_USERS:
         if sid != "admin":
             for course_id in my_registrations(base_url, sid):
@@ -101,17 +101,17 @@ def set_round(base_url, status):
 
 
 def round_seen_by_receiver(base_url):
-    """Hỏi receiver bằng lớp không tồn tại (không ghi gì): đợt đóng -> ROUND_CLOSED, đợt mở -> UNKNOWN_COURSE."""
+    """Probe receiver with a nonexistent course (writes nothing): closed round -> ROUND_CLOSED, open round -> UNKNOWN_COURSE."""
     r = requests.post(f"{base_url}/register", json={"requestId": str(uuid.uuid4()), "courseId": "NONE"},
                       headers=headers_of(new_student()))
     return "closed" if r.json().get("error") == "ROUND_CLOSED" else "open"
 
 
 def wait_round(base_url, status, timeout=8):
-    """Receiver cache cờ round tối đa 5 s: chờ tới khi receiver thấy trạng thái mới."""
+    """Receiver caches the round flag for up to 5 s: wait until it sees the new status."""
     deadline = time.time() + timeout
     while round_seen_by_receiver(base_url) != status:
-        assert time.time() < deadline, f"receiver chưa thấy đợt {status} sau {timeout} s"
+        assert time.time() < deadline, f"receiver did not observe round status {status} within {timeout} s"
         time.sleep(0.3)
 
 
@@ -124,13 +124,13 @@ def remaining(base_url, course_id):
 
 
 def open_course(base_url, exclude=("C20",)):
-    """Lớp còn nhiều chỗ nhất: chạy lại nhiều lần trên AWS vẫn không gặp lớp đầy."""
+    """Course with the most remaining seats so repeated runs on AWS do not hit a full class."""
     return max((c for c in courses(base_url).values() if c["courseId"] not in exclude),
                key=lambda c: c["remaining"])["courseId"]
 
 
 def fill(base_url, course_id):
-    """Đăng ký đủ số chỗ còn lại của lớp bằng sinh viên ngẫu nhiên (route kiểm thử)."""
+    """Fill all remaining seats in the course using random students (via the test route)."""
     def one(_):
         return wait_result(base_url, register_by_key(base_url, "S" + uuid.uuid4().hex[:8], course_id))
     with ThreadPoolExecutor(10) as pool:
@@ -146,7 +146,7 @@ def enter_round(page):
 
 
 def login(page, web_url, user=None, enter=True):
-    """Đăng nhập trên web. Ở máy: trang giả lập, MSSV ngẫu nhiên. Trên AWS: Hosted UI, tài khoản demo."""
+    """Sign in via the web UI. Local: mock login page with random student ID. AWS: Hosted UI with demo accounts."""
     user = user or new_student()
     page.goto(web_url)
     if CLIENT_ID:
@@ -170,12 +170,12 @@ def expect_login_page(page):
 
 
 def new_course_id():
-    """Chỉ chữ số sau "T": không trùng từ khoá tìm kiếm của test khác (vd "c1")."""
+    """Digits only after "T" so it never matches search keywords in other tests (e.g. "c1")."""
     return f"T{uuid.uuid4().int % 10 ** 6:06d}"
 
 
 def new_course(base_url, capacity=3):
-    """Admin thêm lớp mã ngẫu nhiên (không sửa C01–C20 vì test khác giả định sĩ số 50)."""
+    """Admin adds a course with a random ID (leaves C01-C20 untouched since other tests assume capacity 50)."""
     cid = new_course_id()
     r = requests.post(f"{base_url}/admin/courses", headers=headers_of("admin"), json={
         "courseId": cid, "name": "Extra class " + cid, "instructor": "Test Instructor", "schedule": "Sat, periods 1-3",
@@ -185,7 +185,7 @@ def new_course(base_url, capacity=3):
 
 
 def send_to_dlq(base_url, sid, course_id, request_id=None):
-    """Tạo yêu cầu lỗi có chủ đích: message vào thẳng DLQ như đã xử lý thất bại 5 lần."""
+    """Create an intentionally failed request: message goes straight to the DLQ as if it failed 5 times."""
     request_id = request_id or str(uuid.uuid4())
     r = requests.post(f"{base_url}/test/stage3/failed", headers={"x-test-key": TEST_KEY},
                       json={"requestId": request_id, "studentId": sid, "courseId": course_id})
@@ -206,7 +206,7 @@ def lab_state(base_url, stage):
 
 
 def lab_reset(base_url, stage, timeout=300):
-    """Reset chạy nền (bảng có thể có hàng nghìn bản ghi): chờ tới khi xong."""
+    """Reset runs in the background (tables may hold thousands of items): wait until finished."""
     r = requests.post(f"{base_url}/lab/reset", json={"stage": stage}, headers=headers_of("admin"))
     assert r.status_code == 202 and r.json()["status"] == "resetting", r.text
     deadline = time.time() + timeout
@@ -217,7 +217,7 @@ def lab_reset(base_url, stage, timeout=300):
 
 
 def lab_wait(base_url, stage, students, timeout=60):
-    """Chờ mô phỏng xong: mọi sinh viên ảo có kết quả (Stage 3: hàng đợi rút hết)."""
+    """Wait for simulation to finish: every virtual student has a result (Stage 3: queue drained)."""
     deadline = time.time() + timeout
     while True:
         s = lab_state(base_url, stage)

@@ -1,26 +1,26 @@
-# Nhánh `final-docs`: report, slide, kịch bản video
+# Branch `final-docs`: report, slides, video script
 
-Nhánh này chứa tài liệu nộp của mini-project. **Không merge** vào `main` hay `final-mini-project` (nhánh nộp source code). Bản đồ công việc: issue #108.
+This branch holds the mini-project submission documents. **Do not merge** into `main` or `final-mini-project` (the source-code submission branch). Work roadmap: issue #108.
 
-| Thư mục           | Nội dung                                                                                                                                                                             | Issue      |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| `report/`         | Report LaTeX, tiếng Anh, template HCMUT. Mỗi chương một file trong `chapters/`                                                                                                 | #115       |
-| `report/figures/` | 5 sơ đồ drawio (`.drawio` để sửa, `.pdf` để chèn), biểu đồ kết quả, ảnh chụp app trong `shots/`                                                                 | #113, #114 |
-| `slides/`         | Slide Beamer, 15 slide + 4 slide backup, kể theo 4 hồi: burst → ba lần thử (mỗi lần sửa lộ ra lỗi tiếp theo) → kết quả → bài học. Ảnh chụp trong `images/shots/` | #116       |
-| `video/script.md` | Lời thuyết trình tiếng Anh theo từng slide; phần demo quay riêng (xem file)                                                                                                    | #117       |
+| Directory         | Contents                                                                                                                                                                          | Issue      |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `report/`         | LaTeX report in English using the HCMUT template. One chapter per file under `chapters/`                                                                                          | #115       |
+| `report/figures/` | 5 draw.io diagrams (`.drawio` for editing, `.pdf` for embedding), result charts, and app screenshots in `shots/`                                                                  | #113, #114 |
+| `slides/`         | Beamer slides, 15 main slides + 4 backup slides, structured in 4 acts: burst → three attempts (each fix reveals the next failure) → results → lessons. Screenshots in `images/shots/` | #116       |
+| `video/script.md` | English narration script per slide; demo segment recorded separately (see file)                                                                                                   | #117       |
 
-## Quy ước
+## Conventions
 
-- `\shot{tên}{...}`: ảnh `shots/<tên>.png`; chưa có ảnh thì hiện khung xám.
-- `\todo{...}` (đỏ): thông tin còn thiếu. Trước khi nộp: `git grep -n "todo{" report slides` không còn kết quả.
-- Số đo chính là 17 lần chạy ngày 30/11 (pre-work). Số từ nút mô phỏng Demo Lab (03/12, 06/12) chỉ để minh hoạ, luôn ghi rõ nguồn, không trộn.
-- Mỗi slide có `\note{}` ghi Claim, Evidence, Why here: slide nói gì, dựa vào đâu, vì sao đứng ở vị trí đó.
+- `\shot{name}{...}`: image `shots/<name>.png`; renders a grey placeholder frame if the image does not exist yet.
+- `\todo{...}` (red): missing information. Before submission, `git grep -n "todo{" report slides` must return no matches.
+- Primary measurements come from the 17 runs on Nov 30 (pre-work). Numbers from the Demo Lab simulator (Dec 03, Dec 06) are illustrative only—always label the source clearly and never mix them.
+- Each slide includes a `\note{}` recording Claim, Evidence, and Why here: what the slide says, what backs it up, and why it is placed there.
 
 ## Build PDF (XeLaTeX)
 
 ```powershell
-cd report; ./build.ps1     # ra report/report.pdf
-cd slides; ./build.ps1     # ra slides/slides.pdf
+cd report; ./build.ps1     # outputs report/report.pdf
+cd slides; ./build.ps1     # outputs slides/slides.pdf
 ```
 
-Hoặc chạy tay: `xelatex -output-directory=build main.tex` (hai lần). Trên Overleaf chọn compiler XeLaTeX. PDF không commit; bản nộp xuất từ commit cuối.
+Or compile manually: `xelatex -output-directory=build main.tex` (twice). On Overleaf, choose the XeLaTeX compiler. PDFs are not committed; the submitted copy is exported from the final commit.

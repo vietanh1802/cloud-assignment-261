@@ -42,7 +42,7 @@ def test_registration_shows_in_fill_and_totals(base_url, student):
 
 def test_burst_fills_queue_then_drains_without_overbooking(base_url):
     sid, course = "S" + uuid.uuid4().hex[:8], open_course(base_url)
-    n, threads = (2000, 40) if CLIENT_ID else (150, 10)  # trên AWS worker rút nhanh hơn, cần burst lớn hơn
+    n, threads = (2000, 40) if CLIENT_ID else (150, 10)  # on AWS the worker drains faster, so a larger burst is needed
     pool = ThreadPoolExecutor(threads)
     jobs = [pool.submit(register_by_key, base_url, sid, course) for _ in range(n)]
     seen_queue = seen_eta = False
@@ -53,7 +53,7 @@ def test_burst_fills_queue_then_drains_without_overbooking(base_url):
         seen_eta = seen_eta or (m["queue"] > 0 and m["eta"] is not None and m["rate"] > 0)
         if all(j.done() for j in jobs) and seen_queue and m["queue"] == 0:
             break
-        assert time.time() < deadline, f"hàng đợi không phình lên rồi rút về 0: {m['queue']}"
+        assert time.time() < deadline, f"queue did not build up and drain back to 0: {m['queue']}"
         time.sleep(0.5)
     pool.shutdown()
     [j.result() for j in jobs]
@@ -67,5 +67,5 @@ def test_request_in_dlq_counts_as_failed(base_url):
     send_to_dlq(base_url, "S" + uuid.uuid4().hex[:8], open_course(base_url))
     deadline = time.time() + 30
     while monitor(base_url)["failed"] != before + 1:
-        assert time.time() < deadline, "Failed không tăng sau khi có message vào DLQ"
+        assert time.time() < deadline, "failed count did not increase after a message entered the DLQ"
         time.sleep(1)

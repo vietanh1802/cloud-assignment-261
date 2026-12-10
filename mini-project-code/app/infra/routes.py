@@ -1,6 +1,6 @@
-"""Lambda và route của API. CDK và server ở máy cùng đọc file này."""
+"""API Lambdas and routes. Shared by both CDK and the local server."""
 
-# tên function -> handler (trong thư mục services/)
+# function name -> handler (under services/)
 FUNCTIONS = {
     "stage1-courses": "common.courses.handler",
     "stage1-register": "stage1.register.handler",
@@ -25,8 +25,8 @@ FUNCTIONS = {
     "lab-student": "lab.student.handler",
 }
 
-# Route sinh viên (Stage 3, hệ thống chính) ở gốc, cần token Cognito.
-# Route kiểm thử /test/<stage>/... cho k6 và mô phỏng: studentId trong body, POST cần mã bí mật (header x-test-key).
+# Student routes (Stage 3, main system) at root, requiring a Cognito token.
+# Test routes /test/<stage>/... for k6 and simulation: studentId in body, POST requires secret key (x-test-key header).
 ROUTES = [
     ("GET", "/courses", "stage3-courses"),
     ("POST", "/register", "stage3-receiver"),
@@ -40,12 +40,12 @@ ROUTES = [
     ("GET", "/test/stage3/courses", "stage3-courses"),
     ("POST", "/test/stage3/register", "stage3-test-register"),
     ("GET", "/test/stage3/status/{requestId}", "stage3-status"),
-    # Demo Lab: chỉ admin (kiểm trong handler), xem và reset dữ liệu của cả ba stage
+    # Demo Lab: admin-only (checked in handler), inspects and resets data across all three stages
     ("GET", "/lab/state", "lab"),
     ("POST", "/lab/reset", "lab"),
     ("GET", "/lab/compare", "lab"),
     ("POST", "/lab/simulate", "lab-simulate"),
-    # Admin: cần token thuộc group admin (kiểm trong handler)
+    # Admin: requires a token in the admin group (checked in handler)
     ("GET", "/admin/round", "stage3-admin-round"),
     ("PUT", "/admin/round", "stage3-admin-round"),
     ("GET", "/admin/monitor", "stage3-admin-monitor"),
@@ -60,7 +60,7 @@ ROUTES = [
 
 
 def needs_login(path):
-    """Mọi route cần token Cognito (JWT authorizer), trừ route kiểm thử /test/... (mã bí mật trong handler)."""
+    """All routes require a Cognito token (JWT authorizer), except /test/... routes (checked via secret key in handler)."""
     return not path.startswith("/test/")
 
 

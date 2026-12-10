@@ -1,9 +1,9 @@
-"""Yêu cầu lỗi: message worker xử lý thất bại 5 lần bị SQS chuyển sang DLQ.
+"""Failed requests: messages that failed worker processing 5 times and were moved to the DLQ by SQS.
 
-GET /admin/failed            xem message trong DLQ (đọc với VisibilityTimeout=0 nên message vẫn ở đó)
-POST /admin/failed/redrive   đưa message về hàng đợi chính: nhận -> gửi lại -> xoá.
-                             Worker idempotent theo requestId nên xử lý lại không tạo đăng ký trùng.
-POST /test/stage3/failed     (route kiểm thử) tạo yêu cầu lỗi có chủ đích: ghi Request rồi gửi thẳng vào DLQ.
+GET /admin/failed            inspect messages in the DLQ (read with VisibilityTimeout=0 so they stay in place)
+POST /admin/failed/redrive   move messages back to the main queue: receive -> resend -> delete.
+                             Workers are idempotent by requestId, so reprocessing will not create duplicates.
+POST /test/stage3/failed     (test route) create an intentional failure: write a Request item and send straight to the DLQ.
 """
 
 import json
@@ -20,7 +20,7 @@ DLQ_URL = os.environ.get("DLQ_URL", "")
 
 def list_failed():
     seen = {}
-    for _ in range(10):  # mỗi lần nhận tối đa 10 message, có thể thiếu: nhận vài lần
+    for _ in range(10):  # each receive returns at most 10 messages and may be partial: poll several times
         msgs = sqs.receive_message(QueueUrl=DLQ_URL, MaxNumberOfMessages=10, VisibilityTimeout=0,
                                    AttributeNames=["ApproximateReceiveCount", "SentTimestamp"]).get("Messages", [])
         new = [m for m in msgs if m["MessageId"] not in seen]

@@ -1,11 +1,11 @@
-"""Stage 2 (Atomic): transaction 2 thao tác, cả hai cùng thành công hoặc cùng không.
+"""Stage 2 (Atomic): 2-item transaction where both succeed or both fail together.
 
-1. Courses:       enrolled = enrolled + 1   với điều kiện enrolled < capacity
-2. Registrations: tạo bản ghi (studentId, courseId) với điều kiện attribute_not_exists
+1. Courses:       enrolled = enrolled + 1   conditioned on enrolled < capacity
+2. Registrations: create (studentId, courseId) conditioned on attribute_not_exists
 
-`ClientRequestToken = requestId` làm transaction idempotent: gửi lại cùng requestId (bấm 2 lần,
-client thử lại) không tạo đăng ký thứ hai. Bảng provisioned không chịu nổi đợt tải dồn thì DynamoDB
-throttle, SDK thử lại 3 lần rồi bỏ cuộc -> trả 503: đó là điều Stage 2 cần cho thấy.
+`ClientRequestToken = requestId` makes the transaction idempotent: resending the same requestId (double-click
+or client retry) will not create a duplicate registration. When provisioned tables cannot absorb a traffic
+burst, DynamoDB throttles, the SDK retries 3 times and gives up -> returns 503: this is what Stage 2 demonstrates.
 """
 
 import random
@@ -16,7 +16,7 @@ from botocore.exceptions import ClientError
 from common.api import FORBIDDEN, BadRequest, fields, has_test_key, response
 from common.aws import COURSES, REGISTRATIONS, ddb
 
-CONFLICT_RETRIES = 5  # nhiều request cùng sửa một lớp -> TransactionConflict, thử lại có jitter
+CONFLICT_RETRIES = 5  # concurrent updates to the same class cause TransactionConflict; retry with jitter
 THROTTLE_CODES = {"ThrottlingError", "ProvisionedThroughputExceeded", "ProvisionedThroughputExceededException",
                   "ThrottlingException", "RequestLimitExceeded"}
 
@@ -34,13 +34,13 @@ def handler(event, context):
             "TableName": COURSES, "Key": {"courseId": {"S": course_id}},
             "UpdateExpression": "SET enrolled = enrolled + :one",
             "ConditionExpression": "attribute_exists(courseId) AND enrolled < #cap",
-            "ExpressionAttributeNames": {"#cap": "capacity"},  # capacity là từ khóa dành riêng của DynamoDB
+            "ExpressionAttributeNames": {"#cap": "capacity"},  # capacity is a DynamoDB reserved keyword
             "ExpressionAttributeValues": {":one": {"N": "1"}},
             "ReturnValuesOnConditionCheckFailure": "ALL_OLD"}},
         {"Put": {
             "TableName": REGISTRATIONS,
-            # Không có trường thời gian: cùng requestId phải sinh đúng y hệt tham số, nếu không
-            # ClientRequestToken báo IdempotentParameterMismatch thay vì trả lại kết quả cũ.
+            # No timestamp attribute: retries with the same requestId must send identical parameters, otherwise
+            # ClientRequestToken raises IdempotentParameterMismatch instead of returning the original result.
             "Item": {"studentId": {"S": student_id}, "courseId": {"S": course_id},
                      "requestId": {"S": request_id}},
             "ConditionExpression": "attribute_not_exists(studentId)"}},
@@ -63,11 +63,11 @@ def handler(event, context):
                     return response(200, {"requestId": request_id, "status": "full"})
                 if THROTTLE_CODES & set(codes):
                     return response(503, {"error": "throttled"})
-                last_error = "conflict"  # TransactionConflict: thử lại
+                last_error = "conflict"  # TransactionConflict: retry
             elif code == "TransactionInProgressException":
-                last_error = "conflict"  # bản sao cùng requestId đang chạy: chờ rồi lấy kết quả
+                last_error = "conflict"  # duplicate with same requestId in flight: wait and fetch result
             elif code in THROTTLE_CODES:
-                return response(503, {"error": "throttled"})  # SDK đã thử lại 3 lần
+                return response(503, {"error": "throttled"})  # SDK already retried 3 times
             elif code == "IdempotentParameterMismatchException":
                 return response(400, {"error": "REQUEST_ID_REUSED", "message": "requestId was already used for different data"})
             else:

@@ -1,4 +1,4 @@
-"""Admin: GET /admin/round xem đợt đăng ký, PUT /admin/round {status: open|closed} mở hoặc đóng."""
+"""Admin: GET /admin/round inspects the registration round; PUT /admin/round {status: open|closed} opens or closes it."""
 
 from common.api import FORBIDDEN, BadRequest, fields, is_admin, response
 from common.round import get_round, set_round

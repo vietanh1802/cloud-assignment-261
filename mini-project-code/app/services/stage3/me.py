@@ -1,7 +1,7 @@
-"""Stage 3, môn của tôi: GET /me/registrations, DELETE /me/registrations/{courseId}. studentId lấy từ token.
+"""Stage 3, my courses: GET /me/registrations, DELETE /me/registrations/{courseId}. studentId comes from the token.
 
-Huỷ là transaction đồng bộ, không qua hàng đợi:
-1. Registrations: xoá (studentId, courseId) nếu đang có
+Cancellation is a synchronous transaction, bypassing the queue:
+1. Registrations: delete (studentId, courseId) if it exists
 2. Courses:       enrolled - 1
 """
 

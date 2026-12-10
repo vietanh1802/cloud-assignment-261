@@ -1,45 +1,45 @@
-# Những chỗ cần điền sau buổi tập demo
+# Items to fill in after the demo rehearsal
 
-Các khung "ADD AFTER DEMO" và gạch cam trên slide là chỗ chờ bằng chứng thật. Mọi số liệu phải lấy từ lần chạy của nhóm. Kịch bản xem trong `DEMO_RUNBOOK.md`.
+The "ADD AFTER DEMO" placeholders and orange dashes on the slides are reserved for real evidence. Every number must come from the team's own run. See `DEMO_RUNBOOK.md` for the procedure.
 
-## Ảnh đặt vào `images/demo/`
+## Screenshots to place in `images/demo/`
 
-Đặt ảnh đúng tên rồi chạy `build.ps1`, khung sẽ tự được thay bằng ảnh.
+Save each screenshot with the exact filename below and run `build.ps1`; the placeholders will be replaced automatically.
 
-| Slide | Tên ảnh | Cần chụp |
+| Slide | Filename | What to capture |
 |---|---|---|
-| 29 | `baseline.png` | Application Signals, service payforadoption lúc bình thường: fault thấp, SLO đạt, thấy rõ khoảng thời gian |
-| 30 | `alarm.png` | Email alarm từ SNS (hoặc alarm chuyển sang ALARM): tên alarm, thời điểm |
-| 31 | `metrics.png` | Fault, latency, request của `POST /api/completeadoption`, kèm RDS `DatabaseConnections`; đánh dấu lúc bật công tắc |
-| 32 | `trace.png` | Trace X-Ray của một request thanh toán lỗi: span petsite-net là cha, span payforadoption có lỗi |
-| 33 | `logs.png` | Logs Insights lọc theo `trace_id` của trace trên, thấy `errorMode` và `degradation` |
-| 34 | `cloudtrail.png` | CloudTrail Event history: `PutParameter`, tên tham số, user, thời điểm |
-| 36 | `recovery.png` | Metric sau khi tắt công tắc: fault và latency về lại mức bình thường |
+| 29 | `baseline.png` | Application Signals for the `payforadoption` service in normal state: low fault rate, SLO met, time range clearly visible |
+| 30 | `alarm.png` | SNS alarm email (or alarm transitioning to ALARM): alarm name and timestamp |
+| 31 | `metrics.png` | Fault rate, latency, and request count for `POST /api/completeadoption`, alongside RDS `DatabaseConnections`; mark when the toggle was enabled |
+| 32 | `trace.png` | X-Ray trace of a failing payment request: `petsite-net` parent span and failing `payforadoption` span |
+| 33 | `logs.png` | Logs Insights filtered by the `trace_id` from the trace above, showing `errorMode` and `degradation` |
+| 34 | `cloudtrail.png` | CloudTrail Event history: `PutParameter`, parameter name, user, and timestamp |
+| 36 | `recovery.png` | Metrics after disabling the toggle: fault rate and latency returning to baseline |
 
-## Macro trong `results.tex`
+## Macros in `results.tex`
 
-| Macro | Ý nghĩa và cách lấy |
+| Macro | Meaning and how to obtain |
 |---|---|
-| `SloGoal`, `SloWindow` | Đã điền sẵn 99 và "1-hour rolling". Sửa nếu cấu hình trên console khác |
-| `NormalRequests`, `IncidentRequests`, `RecoveredRequests` | Số request của `POST /api/completeadoption` trong từng pha (Application Signals) |
-| `...Faults` | Tỉ lệ fault, đơn vị %. Pha sự cố dự kiến khoảng 70% theo code |
-| `...Latency` | p99 latency, đơn vị ms (Application Signals) |
-| `...DbConn` | Giá trị đỉnh của RDS `DatabaseConnections` trong từng pha |
-| `...Slo` | SLO attainment (%) ở cuối từng pha |
-| `InjectTime`, `RollbackTime` | Giờ UTC lúc chạy lệnh `true` / `false` (lấy từ terminal hoặc CloudTrail) |
-| `AlarmTime` | Giờ UTC lúc email alarm về |
-| `DetectionDelay` | `AlarmTime − InjectTime`, dạng m:ss |
-| `RecoveredTime`, `RecoveryDelay` | Lúc fault về lại mức bình thường; `RecoveredTime − RollbackTime` |
-| `IncidentTraceId`, `IncidentTraceMs`, `FailingSpan` | Trace đã chọn: ID theo dạng X-Ray, tổng thời gian (ms), tên span lỗi |
-| `LogTraceId` | Cùng ID nhưng ở dạng 32 ký tự hex như trong log |
-| `DegradationSeen` | Loại degradation thấy trong log của request đó, ví dụ `circuit breaker open` |
-| `ChangeActor`, `ChangeEventTime` | User/role và thời điểm trong sự kiện CloudTrail. Có thể che bớt account ID |
-| `EstimatedCost`, `RecordedCost` | USD, tính cho toàn bộ thời gian deployment tồn tại |
+| `SloGoal`, `SloWindow` | Pre-filled as `99` and `"1-hour rolling"`. Update if configured differently in the console |
+| `NormalRequests`, `IncidentRequests`, `RecoveredRequests` | Request count for `POST /api/completeadoption` in each phase (Application Signals) |
+| `...Faults` | Fault rate in %. Expected ~70% during the incident phase per the source code |
+| `...Latency` | p99 latency in ms (Application Signals) |
+| `...DbConn` | Peak RDS `DatabaseConnections` value in each phase |
+| `...Slo` | SLO attainment (%) at the end of each phase |
+| `InjectTime`, `RollbackTime` | UTC timestamp when running the `true` / `false` commands (from terminal or CloudTrail) |
+| `AlarmTime` | UTC timestamp when the alarm email arrived |
+| `DetectionDelay` | `AlarmTime − InjectTime`, formatted as `m:ss` |
+| `RecoveredTime`, `RecoveryDelay` | Time when fault rate returned to baseline; `RecoveredTime − RollbackTime` |
+| `IncidentTraceId`, `IncidentTraceMs`, `FailingSpan` | Selected trace: X-Ray format ID, total duration (ms), failing span name |
+| `LogTraceId` | Same trace ID in 32-character hex format as logged |
+| `DegradationSeen` | Degradation type seen in the request's log, e.g. `circuit breaker open` |
+| `ChangeActor`, `ChangeEventTime` | User/role and timestamp from the CloudTrail event. Account ID may be partially masked |
+| `EstimatedCost`, `RecordedCost` | USD, calculated across the full lifetime of the deployment |
 
-Escape `%`, `_`, `&` khi điền vào LaTeX (ví dụ `circuit\_breaker`). Không ghi thêm đơn vị vì slide đã có sẵn.
+Escape `%`, `_`, and `&` when filling in LaTeX (e.g. `circuit\_breaker`). Do not include units, as the slides already display them.
 
-## Lưu ý khi đo
+## Measurement notes
 
-- Các tỉ lệ 20/20/30/30 và con số 70% là xác suất trong code, không phải kết quả đo. Slide 26 và 27 đã ghi rõ điều này.
-- Detection delay và recovery delay chỉ là số đo của một lần chạy. Không gọi chúng là MTTD/MTTR trung bình.
-- Sự kiện CloudTrail có thể hiện trễ khoảng 5 phút. Metric và alarm cũng trễ vài phút, tùy period đã cấu hình.
+- The 20/20/30/30 split and 70% figure are probabilities in code, not measured results. Slides 26 and 27 already state this explicitly.
+- Detection delay and recovery delay are single-run observations; do not refer to them as average MTTD/MTTR.
+- CloudTrail events can take around 5 minutes to appear. Metrics and alarms also lag by several minutes depending on the configured period.

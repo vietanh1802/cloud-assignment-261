@@ -1,4 +1,4 @@
-"""Đợt đăng ký: bản ghi Config(key="round", status open|closed, openedAt). Chưa có bản ghi = đang mở."""
+"""Registration round: Config item(key="round", status open|closed, openedAt). Missing item = open."""
 
 import os
 import time
@@ -7,7 +7,7 @@ from common.aws import CONFIG, ddb, now
 
 KEY = {"key": {"S": "round"}}
 CACHE_SECONDS = float(os.environ.get("ROUND_CACHE_SECONDS", "5"))
-_cached = (0, None)  # (hết hạn lúc, round)
+_cached = (0, None)  # (expires_at, round)
 
 
 def get_round():
@@ -27,7 +27,7 @@ def set_round(status):
 
 
 def cached_round():
-    """Receiver đọc cờ tối đa mỗi CACHE_SECONDS giây: đóng đợt có hiệu lực chậm tối đa chừng đó."""
+    """Receiver reads the flag at most every CACHE_SECONDS seconds, so closing a round takes effect within that window."""
     global _cached
     if time.time() >= _cached[0]:
         _cached = (time.time() + CACHE_SECONDS, get_round())

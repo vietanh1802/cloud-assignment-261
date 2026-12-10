@@ -1,4 +1,4 @@
-"""Stack của từng stage: bảng DynamoDB riêng và các Lambda trong services/."""
+"""Per-stage stack: dedicated DynamoDB tables and Lambda functions from services/."""
 
 from pathlib import Path
 
@@ -16,7 +16,7 @@ SERVICES = str(Path(__file__).resolve().parents[1] / "services")
 
 class StageStack(Stack):
     def table(self, name, pk, sk=None, provisioned=None, ttl=None):
-        # provisioned = (wcu, rcu): capacity cố định, không autoscale, giống lúc đo.
+        # provisioned = (wcu, rcu): fixed capacity without autoscaling, matching benchmark setup.
         return ddb.Table(
             self, name,
             partition_key=ddb.Attribute(name=pk, type=ddb.AttributeType.STRING),
@@ -46,7 +46,7 @@ class StageStack(Stack):
 
 
 class NaiveOrAtomicStack(StageStack):
-    """Stage 1 và Stage 2: Lambda ghi thẳng vào bảng provisioned."""
+    """Stage 1 and Stage 2: Lambda writes directly to provisioned tables."""
 
     def __init__(self, scope, construct_id, *, stage, wcu, rcu, test_key, **kwargs):
         super().__init__(scope, construct_id, **kwargs)
@@ -67,7 +67,7 @@ class NaiveOrAtomicStack(StageStack):
 
 
 class BufferedStack(StageStack):
-    """Stage 3: receiver -> SQS -> worker (tối đa N) -> transaction. Bảng on-demand."""
+    """Stage 3: receiver -> SQS -> worker (up to N concurrent) -> transaction. On-demand tables."""
 
     def __init__(self, scope, construct_id, *, n, test_key, **kwargs):
         super().__init__(scope, construct_id, **kwargs)
@@ -75,14 +75,14 @@ class BufferedStack(StageStack):
         courses = self.table("Courses", "courseId")
         registrations = self.table("Registrations", "studentId", "courseId")
         requests = self.table("Requests", "requestId", ttl="ttl")
-        config = self.table("Config", "key")  # key="round": đợt đăng ký, key="lab-<stage>": kết quả mô phỏng
+        config = self.table("Config", "key")  # key="round": registration round, key="lab-<stage>": simulation results
         self.tables = {"Courses": courses, "Registrations": registrations}
         self.requests, self.config = requests, config
 
         dlq = sqs.Queue(self, "Dlq", queue_name="project-stage3-dlq", retention_period=Duration.days(4))
         queue = sqs.Queue(
             self, "Queue", queue_name="project-stage3-register",
-            visibility_timeout=Duration.seconds(180),  # >= 6 × timeout của worker
+            visibility_timeout=Duration.seconds(180),  # >= 6 x worker timeout
             dead_letter_queue=sqs.DeadLetterQueue(queue=dlq, max_receive_count=5))
         env = {"COURSES_TABLE": courses.table_name, "REGISTRATIONS_TABLE": registrations.table_name,
                "REQUESTS_TABLE": requests.table_name, "QUEUE_URL": queue.queue_url, "TEST_KEY": test_key,
@@ -90,7 +90,7 @@ class BufferedStack(StageStack):
         self.queue, self.dlq = queue, dlq
 
         courses.grant_read_data(self.function("stage3-courses", env))
-        for name in ("stage3-receiver", "stage3-test-register"):  # route sinh viên và route kiểm thử
+        for name in ("stage3-receiver", "stage3-test-register"):  # student route and test route
             receiver = self.function(name, env)
             courses.grant_read_data(receiver)
             requests.grant_read_write_data(receiver)
@@ -101,7 +101,7 @@ class BufferedStack(StageStack):
         students = self.function("stage3-admin-students", env)
         courses.grant_read_data(students)
         registrations.grant_read_data(students)
-        failed = self.function("stage3-admin-failed", env, timeout=30)  # xem DLQ, chuyển về hàng đợi chính
+        failed = self.function("stage3-admin-failed", env, timeout=30)  # inspect DLQ and redrive to main queue
         dlq.grant_consume_messages(failed)
         queue.grant_send_messages(failed)
         make_failed = self.function("stage3-test-failed", env)
@@ -121,7 +121,7 @@ class BufferedStack(StageStack):
         worker = self.function("stage3-worker", env, timeout=30)
         for t in (courses, registrations, requests):
             t.grant_read_write_data(worker)
-        # N: số worker chạy đồng thời tối đa. Batch 10 message, chỉ message lỗi được giao lại.
+        # N: maximum concurrent workers. Batch of 10 messages; only failed items are redelivered.
         worker.add_event_source(sources.SqsEventSource(
             queue, batch_size=10, max_concurrency=n, report_batch_item_failures=True))
 

@@ -1,9 +1,9 @@
-"""CloudWatch dashboard: Lambda concurrency, độ dài hàng đợi, DynamoDB throttle, lỗi."""
+"""CloudWatch dashboard: Lambda concurrency, queue length, DynamoDB throttles, and errors."""
 
 from aws_cdk import CfnOutput, Duration, Stack
 from aws_cdk import aws_cloudwatch as cw
 
-NAME = "project-261"  # services/stage3/admin_monitor.py dựng link theo tên này
+NAME = "project-261"  # services/stage3/admin_monitor.py builds the dashboard link using this name
 MINUTE = Duration.minutes(1)
 
 
@@ -22,7 +22,7 @@ class DashboardStack(Stack):
         queue = [stage3.queue.metric_approximate_number_of_messages_visible(label="waiting", statistic="Maximum"),
                  stage3.queue.metric_approximate_number_of_messages_not_visible(label="in flight", statistic="Maximum"),
                  stage3.dlq.metric_approximate_number_of_messages_visible(label="DLQ", statistic="Maximum")]
-        throttle = []  # đọc + ghi bị throttle của từng bảng (id metric trong một biểu đồ phải khác nhau)
+        throttle = []  # throttled read + write events per table (metric IDs in a widget must be unique)
         for i, s in enumerate(stages, 1):
             for name, t in s.tables.items():
                 k = f"{i}{name[0].lower()}"

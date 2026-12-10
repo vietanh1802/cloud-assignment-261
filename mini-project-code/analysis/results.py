@@ -1,11 +1,11 @@
-"""Đọc kết quả đo (mỗi lần đo là một thư mục do loadtest/run.py tạo) thành bảng pandas, và tính chi phí.
+"""Load benchmark results (each run is a directory produced by loadtest/run.py) into a pandas DataFrame, and compute costs.
 
-Một thư mục kết quả:
-    meta.json          tham số lần đo, thời điểm bắt đầu/kết thúc          (run.py)
-    k6-summary.json    số liệu phía client                                  (k6)
-    verify.json        số liệu phía dữ liệu: vượt sĩ số, trùng, ...         (verify.py)
-    queue_depth.json   bản 3: độ dài hàng đợi mỗi giây                      (run.py)       - có thể thiếu
-    cloudwatch.json    Lambda, API Gateway, SQS, DynamoDB trong khung giờ đo (fetch_cloudwatch.py) - có thể thiếu
+A result directory contains:
+    meta.json          run parameters and start/end timestamps                (run.py)
+    k6-summary.json    client-side metrics                                    (k6)
+    verify.json        data-side metrics: overbooking, duplicates, ...        (verify.py)
+    queue_depth.json   version 3: queue depth per second                      (run.py)            - optional
+    cloudwatch.json    Lambda, API Gateway, SQS, DynamoDB over the run window (fetch_cloudwatch.py) - optional
 """
 
 import json
@@ -14,13 +14,13 @@ from pathlib import Path
 
 import pandas as pd
 
-# Giá niêm yết us-east-1 (USD), KHÔNG trừ free tier. Kiểm tra lại trên trang giá AWS trước khi nộp báo cáo.
+# List prices for us-east-1 (USD), EXCLUDING free tier. Verify against the AWS pricing page before submitting the report.
 PRICES = {
     "apigw_http_per_million": 1.00,  # HTTP API
     "apigw_rest_per_million": 3.50,  # REST API
     "lambda_per_million": 0.20,
     "lambda_gb_second": 0.0000166667,  # x86
-    "sqs_per_million": 0.40,  # hàng đợi standard
+    "sqs_per_million": 0.40,  # standard queue
     "ddb_wru_per_million": 0.625,  # on-demand
     "ddb_rru_per_million": 0.125,
     "ddb_wcu_hour": 0.00065,  # provisioned
@@ -33,13 +33,13 @@ def _read(path):
 
 
 def _m(summary, metric, stat):
-    """Một giá trị trong k6-summary.json; metric không có mẫu nào thì k6 không ghi -> 0."""
+    """Read a single value from k6-summary.json; k6 omits metrics with no samples -> 0."""
     m = summary["metrics"].get(metric)
     return float(m["values"].get(stat, 0)) if m else 0.0
 
 
 def label(version, n):
-    return f"Bản {version}" + (f" (N={int(n)})" if version == 3 and n and not math.isnan(n) else "")
+    return f"Version {version}" + (f" (N={int(n)})" if version == 3 and n and not math.isnan(n) else "")
 
 
 def load_run(d):
@@ -60,7 +60,7 @@ def load_run(d):
         "target": meta.get("target"),
         "startedAt": pd.Timestamp(meta["startedAt"]),
         "endedAt": pd.Timestamp(meta["endedAt"]),
-        # phía client (k6)
+        # client-side (k6)
         "posts": int(posts),
         "httpReqs": int(_m(k6, "http_reqs", "count")),
         "polls": int(_m(k6, "poll_requests", "count")),
@@ -75,14 +75,14 @@ def load_run(d):
         "outError": int(_m(k6, "out_error", "count")),
         "outTimeout": int(_m(k6, "out_timeout", "count")),
         "dropped": int(dropped),
-        # phía dữ liệu (verify)
+        # data-side (verify)
         "successful": ver["successfulStudents"],
         "overbooked": ver["overbookedSeats"],
         "duplicates": ver["duplicateRegistrations"],
         "counterMismatch": ver["counterMismatch"],
         "k6Mismatch": ver.get("k6", {}).get("mismatch"),
         "noOverbookNoDup": ver["checks"]["noOverbooking"] and ver["checks"]["noDuplicates"],
-        # lần đo hợp lệ: k6 chạy hết, không thiếu VU
+        # valid run: k6 completed without running out of VUs
         "valid": dropped == 0 and meta.get("k6ExitCode", 0) == 0,
         "hasCloudWatch": bool(cw),
     }
@@ -99,10 +99,10 @@ def load_run(d):
 
 
 def load_runs(root):
-    """Mọi lần đo trong `root` (mỗi thư mục con là một lần đo), sắp theo bản, N, số sinh viên."""
+    """Load all runs in `root` (each subdirectory is one run), sorted by version, N, and student count."""
     rows = [r for d in sorted(Path(root).iterdir()) if d.is_dir() and (r := load_run(d))]
     if not rows:
-        raise FileNotFoundError(f"Không có lần đo nào trong {root}")
+        raise FileNotFoundError(f"No runs found in {root}")
     df = pd.DataFrame(rows)
     df["n"] = df["n"].astype("float")
     return df.sort_values(["version", "n", "students", "capacityMode", "startedAt"]).reset_index(drop=True)
@@ -114,14 +114,14 @@ def load_queue_depth(root, run):
 
 
 def cost(root, row, api_type="http", provisioned_wcu=100, provisioned_rcu=100, prices=PRICES):
-    """Chi phí một lần đo theo từng dịch vụ (USD), từ số k6 + CloudWatch. Thiếu CloudWatch thì phần đó là NaN.
+    """Per-service cost of one run (USD), from k6 + CloudWatch data. Missing CloudWatch metrics yield NaN.
 
-    - API Gateway: mọi request k6 gửi (POST /register, GET /status, GET /courses).
-    - Lambda: số lần gọi + GB-giây (thời lượng trung bình × bộ nhớ) của từng hàm.
-    - SQS: Sent + Received + Deleted + EmptyReceives (cận trên: mỗi lệnh xử lý tới 10 message).
-    - DynamoDB: bảng on-demand tính theo WCU/RCU đã dùng; bảng provisioned tính capacity × thời gian lần đo
-      (trả theo giờ dù có traffic hay không).
-    Không tính EC2 chạy k6 (công cụ đo, không thuộc hệ thống).
+    - API Gateway: all requests sent by k6 (POST /register, GET /status, GET /courses).
+    - Lambda: invocation count + GB-seconds (average duration × memory) for each function.
+    - SQS: Sent + Received + Deleted + EmptyReceives (upper bound: each API call handles up to 10 messages).
+    - DynamoDB: on-demand tables billed by consumed WCU/RCU; provisioned tables billed by capacity × run duration
+      (billed hourly regardless of traffic).
+    Excludes the EC2 instance running k6 (load generator, not part of the system).
     """
     cw = _read(Path(root) / row["run"] / "cloudwatch.json") or {}
     nan = float("nan")
@@ -151,18 +151,18 @@ def cost(root, row, api_type="http", provisioned_wcu=100, provisioned_rcu=100, p
     provisioned_cost = lambda wcu, rcu: hours * (wcu * prices["ddb_wcu_hour"] + rcu * prices["ddb_rcu_hour"])
     if not ddb:
         out["DynamoDB"] = nan
-    elif "tables" in ddb:  # số thật: mỗi bảng tính theo chế độ của nó (Requests luôn on-demand)
+    elif "tables" in ddb:  # real data: each table is billed by its own mode (Requests is always on-demand)
         out["DynamoDB"] = sum(on_demand_cost(t) if t["onDemand"] else provisioned_cost(t["wcu"], t["rcu"])
                               for t in ddb["tables"].values())
     elif row["capacityMode"] == "on-demand":
         out["DynamoDB"] = on_demand_cost(ddb)
     else:
-        out["DynamoDB"] = 2 * provisioned_cost(provisioned_wcu, provisioned_rcu)  # 2 bảng provisioned
+        out["DynamoDB"] = 2 * provisioned_cost(provisioned_wcu, provisioned_rcu)  # 2 provisioned tables
     return out
 
 
 def cost_per_10k(root, df, **kwargs):
-    """Bảng chi phí quy về 10.000 lượt đăng ký (10.000 request POST /register)."""
+    """Cost table normalized to 10,000 registrations (10,000 POST /register requests)."""
     rows = []
     for _, r in df.iterrows():
         c = cost(root, r, **kwargs)
@@ -170,5 +170,5 @@ def cost_per_10k(root, df, **kwargs):
         rows.append({"run": r["run"], "label": r["label"], "students": r["students"],
                      "capacityMode": r["capacityMode"], **{k: v * scale for k, v in c.items()}})
     out = pd.DataFrame(rows)
-    out["Tổng"] = out[["API Gateway", "Lambda", "SQS", "DynamoDB"]].sum(axis=1, min_count=4)
+    out["Total"] = out[["API Gateway", "Lambda", "SQS", "DynamoDB"]].sum(axis=1, min_count=4)
     return out

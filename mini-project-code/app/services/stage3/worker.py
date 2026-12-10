@@ -1,13 +1,13 @@
-"""Stage 3, worker: lấy message từ SQS, ghi đăng ký bằng transaction như Stage 2, ghi kết quả vào Requests.
+"""Stage 3, worker: pulls messages from SQS, writes registrations transactionally like Stage 2, and updates Requests.
 
-Transaction 3 thao tác, cùng thành công hoặc cùng không:
-1. Courses:       enrolled + 1          nếu enrolled < capacity
-2. Registrations: tạo (studentId, courseId) nếu chưa có
-3. Requests:      status = "ok"         nếu status vẫn là "processing"  -> idempotent theo requestId
+3-item transaction (all succeed or all roll back together):
+1. Courses:       enrolled + 1          if enrolled < capacity
+2. Registrations: put (studentId, courseId) if not already present
+3. Requests:      status = "ok"         if status is still "processing"  -> idempotent by requestId
 
-SQS giao "ít nhất một lần": message lặp lại thì điều kiện (3) thất bại và worker bỏ qua.
-Bị throttle/tranh chấp thì thử lại vài lần; vẫn không được thì báo message lỗi (ReportBatchItemFailures)
-để SQS giao lại sau, không làm hỏng cả batch. Lỗi mãi thì message vào DLQ.
+SQS has at-least-once delivery: on duplicate delivery, condition (3) fails and the worker skips it.
+On throttling/conflict, retry a few times; if still failing, report the item via ReportBatchItemFailures
+so SQS redelivers only that message without failing the batch. Persistent failures go to the DLQ.
 """
 
 import json
@@ -39,7 +39,7 @@ def set_status(request_id, status):
                                        ":t": {"S": now()}})
     except ClientError as e:
         if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
-            raise  # đã có kết quả từ lần giao trước: bỏ qua
+            raise  # already finalized by an earlier delivery: skip
 
 
 def process(msg):
@@ -49,12 +49,12 @@ def process(msg):
             "TableName": COURSES, "Key": {"courseId": {"S": cid}},
             "UpdateExpression": "SET enrolled = enrolled + :one",
             "ConditionExpression": "attribute_exists(courseId) AND enrolled < #cap",
-            "ExpressionAttributeNames": {"#cap": "capacity"},  # capacity là từ khóa dành riêng của DynamoDB
+            "ExpressionAttributeNames": {"#cap": "capacity"},  # capacity is a DynamoDB reserved keyword
             "ExpressionAttributeValues": {":one": {"N": "1"}}}},
         {"Put": {
             "TableName": REGISTRATIONS,
-            # Không có trường thời gian trong transaction: SQS giao lặp phải sinh đúng y hệt tham số
-            # để ClientRequestToken trả lại kết quả cũ thay vì báo IdempotentParameterMismatch.
+            # No timestamp attribute in the transaction: SQS redeliveries must send identical parameters
+            # so ClientRequestToken returns the original result instead of raising IdempotentParameterMismatch.
             "Item": {"studentId": {"S": sid}, "courseId": {"S": cid}, "requestId": {"S": rid}},
             "ConditionExpression": "attribute_not_exists(studentId)"}},
         {"Update": {
@@ -73,7 +73,7 @@ def process(msg):
             codes = [r.get("Code") for r in e.response.get("CancellationReasons", [])]
             if code == "TransactionCanceledException":
                 if codes[2] == "ConditionalCheckFailed":
-                    return "skip"  # requestId đã xử lý (SQS giao lặp)
+                    return "skip"  # requestId already processed (SQS duplicate delivery)
                 if codes[1] == "ConditionalCheckFailed":
                     set_status(rid, "duplicate")
                     return "duplicate"
@@ -83,7 +83,7 @@ def process(msg):
                 if not (THROTTLE_OR_CONFLICT & set(codes)):
                     raise
             elif code == "IdempotentParameterMismatchException":
-                return "skip"  # requestId đã dùng với dữ liệu khác: không ghi đè
+                return "skip"  # requestId already used with different data: do not overwrite
             elif code not in THROTTLE_OR_CONFLICT:
                 raise
         time.sleep(random.uniform(0, min(1.0, 0.05 * 2 ** attempt)))
@@ -96,7 +96,7 @@ def handler(event, context):
         try:
             result = process(json.loads(record["body"]))
             counts[result] = counts.get(result, 0) + 1
-        except Exception as e:  # message này lỗi: SQS giao lại sau, message khác trong batch vẫn xong
+        except Exception as e:  # this message failed: SQS will redeliver it while other batch items succeed
             counts["retry"] = counts.get("retry", 0) + 1
             print(json.dumps({"level": "warn", "messageId": record["messageId"], "error": repr(e)}))
             failures.append({"itemIdentifier": record["messageId"]})

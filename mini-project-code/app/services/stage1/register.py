@@ -1,7 +1,8 @@
-"""Stage 1 (Naive): đọc số chỗ đã đăng ký, còn chỗ thì ghi. Không điều kiện, không transaction.
+"""Stage 1 (Naive): read enrolled count, write if seats remain. No conditions, no transaction.
 
-Cố ý để lộ lỗi: hai request cùng đọc `enrolled = 49` đều thấy còn chỗ, đều ghi đăng ký,
-rồi cùng ghi `enrolled = 50`. Lớp có 51 bản ghi đăng ký nhưng bộ đếm vẫn báo 50 (mất cập nhật).
+Intentionally exposes the race condition: two requests both read `enrolled = 49`, both see an open seat,
+both write a registration, and both set `enrolled = 50`. The class ends up with 51 registration items while
+the counter still reports 50 (lost update).
 """
 
 from common.api import FORBIDDEN, BadRequest, fields, has_test_key, response
@@ -16,14 +17,14 @@ def handler(event, context):
     except BadRequest as e:
         return response(400, {"error": "BAD_REQUEST", "message": str(e)})
 
-    item = ddb.get_item(TableName=COURSES, Key={"courseId": {"S": course_id}}).get("Item")  # đọc
+    item = ddb.get_item(TableName=COURSES, Key={"courseId": {"S": course_id}}).get("Item")  # read
     if not item:
         return response(400, {"error": "UNKNOWN_COURSE", "message": course_id})
     enrolled, capacity = int(item["enrolled"]["N"]), int(item["capacity"]["N"])
     if enrolled >= capacity:
         return response(200, {"requestId": request_id, "status": "full"})
 
-    # Ghi không điều kiện: ghi đè nếu đã có, và đặt enrolled = giá trị vừa đọc + 1.
+    # Unconditional write: overwrites if already present, and sets enrolled = previously read value + 1.
     ddb.put_item(TableName=REGISTRATIONS, Item={
         "studentId": {"S": student_id}, "courseId": {"S": course_id},
         "requestId": {"S": request_id}, "createdAt": {"S": now()}})

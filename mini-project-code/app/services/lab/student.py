@@ -1,11 +1,11 @@
-"""Lambda sinh viên ảo: gửi phần sinh viên của mình vào POST /test/<stage>/register trong khoảng 10 giây
-kể từ mốc `start` chung.
+"""Virtual-student Lambda: sends its slice of students to POST /test/<stage>/register over 10 seconds
+starting at the shared `start` timestamp.
 
-Sinh viên thứ i (i = part, part + parts, ...) có MSSV <run><i>, đăng ký lớp C01..C<courses>. Chia thành
-10 đợt, mỗi giây một đợt bấm cùng lúc; khoảng 10% bấm đúp (cùng requestId gửi 2 lần cùng lúc).
-Mỗi sinh viên lấy kết quả tốt nhất trong các lần bấm. Cuối cùng cộng vào bản ghi mô phỏng:
-Stage 1/2: Rejected (full, duplicate) và Failed (5xx, throttle, timeout);
-Stage 3: chỉ Failed khi receiver không nhận (Rejected đã có trong bảng Requests).
+Student i (i = part, part + parts, ...) uses ID <run><i> and registers for classes C01..C<courses>. Split into
+10 waves, one per second firing simultaneously; ~10% double-click (same requestId sent twice concurrently).
+Each student keeps the best outcome across clicks. Finally, counts are added to the simulation record:
+Stage 1/2: Rejected (full, duplicate) and Failed (5xx, throttle, timeout);
+Stage 3: Failed only when the receiver rejects/fails (Rejected is already tracked in the Requests table).
 """
 
 import json
@@ -30,7 +30,7 @@ def send(url, body):
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
             return json.loads(r.read()).get("status", "failed")
-    except (urllib.error.URLError, OSError, ValueError):  # HTTPError (5xx, 429, 4xx) là URLError
+    except (urllib.error.URLError, OSError, ValueError):  # HTTPError (5xx, 429, 4xx) is a subclass of URLError
         return "failed"
 
 
@@ -44,8 +44,8 @@ def handler(event, context):
                 "courseId": f"C{(i // event['parts']) % event['courses'] + 1:02d}"}
         waves[j * SECONDS // len(mine)].append((body, 2 if rng.random() < 0.1 else 1))
 
-    clicks = []  # mỗi sinh viên: các lần bấm
-    begin = event["start"]  # mọi Lambda cùng mốc giờ mở đăng ký
+    clicks = []  # per student: list of click futures
+    begin = event["start"]  # shared registration opening timestamp across all Lambdas
     with ThreadPoolExecutor(50) as pool:
         for k, wave in enumerate(waves):
             time.sleep(max(0, begin + k - time.time()))

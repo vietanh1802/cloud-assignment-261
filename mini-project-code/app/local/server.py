@@ -1,13 +1,14 @@
-"""Server ở máy: chạy chính các handler Lambda trong services/, DynamoDB và SQS giả lập bằng moto.
+"""Local server: runs the exact Lambda handlers from services/, mocking DynamoDB and SQS with moto.
 
     python local/server.py                  # API http://127.0.0.1:8000, web http://127.0.0.1:8001
     python local/server.py --n 5 --port 8000 --web-port 8001
 
-Route lấy từ infra/routes.py như trên AWS. Mỗi function được import riêng với biến môi trường của stage
-mình (giống mỗi Lambda một container). Worker Stage 3 chạy N luồng, lấy message khi hàng đợi có.
-Token: JWT không ký, server chỉ đọc claims rồi đưa vào requestContext như JWT authorizer;
-route cần đăng nhập mà không có token thì trả 401 như API Gateway.
-Biến môi trường ROUND_CACHE_SECONDS (mặc định 5): thời gian receiver cache cờ đợt đăng ký.
+Routes are loaded from infra/routes.py just like on AWS. Each function is imported separately with its
+stage's environment variables (mirroring one container per Lambda). Stage 3 workers run across N threads,
+polling messages whenever the queue is non-empty.
+Tokens: unsigned JWTs; the server simply decodes claims and injects them into requestContext like a JWT
+authorizer, returning 401 for protected routes without a token just like API Gateway.
+Environment variable ROUND_CACHE_SECONDS (default 5): how long the receiver caches the registration round flag.
 """
 
 import argparse
@@ -39,8 +40,8 @@ from routes import FUNCTIONS, ROUTES, needs_login, stage_of  # noqa: E402
 
 PACKAGES = ("common", "stage1", "stage2", "stage3", "lab")
 
-# moto không an toàn khi nhiều luồng cùng gọi (mất message SQS, lỗi "changed size during iteration"):
-# cho mọi lời gọi AWS chạy lần lượt, như một dịch vụ ngoài trả lời từng request.
+# moto is not thread-safe under concurrent calls (lost SQS messages, "changed size during iteration" errors):
+# serialize all AWS calls so it behaves like an external service handling requests one at a time.
 _moto_lock = threading.RLock()
 _process_request = BotocoreStubber.process_request
 
@@ -74,7 +75,7 @@ def create_resources():
         "RedrivePolicy": json.dumps({"deadLetterTargetArn": dlq_arn, "maxReceiveCount": "5"})})["QueueUrl"]
     envs["stage3"].update(REQUESTS_TABLE=table("stage3-requests", "requestId"), QUEUE_URL=queue, DLQ_URL=dlq,
                           CONFIG_TABLE=table("stage3-config", "key"))
-    # Demo Lab đọc bảng của cả ba stage: STAGE1_COURSES_TABLE, ..., STAGE3_QUEUE_URL
+    # Demo Lab reads tables from all three stages: STAGE1_COURSES_TABLE, ..., STAGE3_QUEUE_URL
     envs["lab"] = {f"{s.upper()}_{k}": v for s, e in envs.items() for k, v in e.items()}
     envs["lab"]["LAB_TABLE"] = envs["stage3"]["CONFIG_TABLE"]
     for env in envs.values():
@@ -83,7 +84,7 @@ def create_resources():
 
 
 def load(handler, env):
-    """Import handler như một Lambda riêng: module của services/ được nạp lại với env của stage."""
+    """Import a handler as an isolated Lambda: reload services/ modules with the stage's env."""
     def forget():
         for name in [m for m in sys.modules if m.split(".")[0] in PACKAGES]:
             del sys.modules[name]
@@ -102,7 +103,7 @@ def load(handler, env):
 def run_worker(fn, queue_url):
     sqs = boto3.client("sqs")
     while True:
-        # Không long poll: lời gọi giữ khoá của moto suốt thời gian chờ.
+        # Do not long-poll: the call would hold the moto lock for the entire wait duration.
         msgs = sqs.receive_message(QueueUrl=queue_url, MaxNumberOfMessages=10, WaitTimeSeconds=0,
                                    AttributeNames=["All"]).get("Messages", [])
         if not msgs:
@@ -113,7 +114,7 @@ def run_worker(fn, queue_url):
         try:
             failed = {f["itemIdentifier"] for f in fn({"Records": records}, None)["batchItemFailures"]}
         except Exception as e:
-            print("worker lỗi:", repr(e), flush=True)
+            print("worker error:", repr(e), flush=True)
             continue
         for m in msgs:
             if m["MessageId"] not in failed:
@@ -174,7 +175,7 @@ def make_api(routes):
             try:
                 res = fn(event, None)
             except Exception as e:
-                print("handler lỗi:", repr(e), flush=True)
+                print("handler error:", repr(e), flush=True)
                 return self.reply(500, {"Content-Type": "application/json"}, '{"message":"Internal Server Error"}')
             self.reply(res.get("statusCode", 200), res.get("headers", {}), res.get("body", ""))
 
@@ -218,7 +219,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--port", type=int, default=8000)
     p.add_argument("--web-port", type=int, default=8001)
-    p.add_argument("--n", type=int, default=5, help="số worker Stage 3 chạy đồng thời")
+    p.add_argument("--n", type=int, default=5, help="number of concurrent Stage 3 workers")
     args = p.parse_args()
 
     mock_aws().start()
@@ -230,7 +231,7 @@ def main():
         threading.Thread(target=run_worker, args=(functions["stage3-worker"], envs["stage3"]["QUEUE_URL"]),
                          daemon=True).start()
 
-    ThreadingHTTPServer.request_queue_size = 128  # burst nhiều kết nối cùng lúc (mặc định 5 thì bị từ chối)
+    ThreadingHTTPServer.request_queue_size = 128  # handle connection bursts (default 5 rejects connections)
     api = ThreadingHTTPServer(("127.0.0.1", args.port), make_api(compile_routes(functions)))
     web = ThreadingHTTPServer(("127.0.0.1", args.web_port), make_web(f"http://127.0.0.1:{args.port}"))
     threading.Thread(target=web.serve_forever, daemon=True).start()

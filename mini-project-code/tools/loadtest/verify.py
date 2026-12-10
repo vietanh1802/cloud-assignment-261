@@ -1,10 +1,10 @@
-"""Kiểm tra kết quả sau khi đo: số đăng ký thành công, số chỗ vượt sĩ số, số đăng ký trùng.
+"""Verify benchmark results afterward: successful registrations, overbooked seats, and duplicate registrations.
 
     python verify.py --stack ProjectStage1
     python verify.py --stack ProjectStage3 --settle 60 --k6-summary k6-summary.json --out verify.json
 
-Đếm theo **bản ghi đăng ký thật**, không tin bộ đếm `enrolled`: ở Stage 1, hai request
-cùng ghi đè `enrolled = 49 + 1` nên bộ đếm vẫn báo 50, nhưng có 51 bản ghi.
+Counts **actual registration records** instead of trusting the `enrolled` counter: in Stage 1, two concurrent
+requests can both overwrite `enrolled = 49 + 1`, so the counter still reports 50 while 51 records exist.
 """
 
 import argparse
@@ -17,7 +17,7 @@ from store import add_store_args, make_store
 
 
 def compute(snapshot):
-    """Tính các chỉ số từ snapshot {"courses": [...], "registrations": [...]}."""
+    """Compute metrics from a snapshot {"courses": [...], "registrations": [...]}."""
     regs = snapshot["registrations"]
     per_course = Counter(r["courseId"] for r in regs)
     pairs = Counter((r["studentId"], r["courseId"]) for r in regs)
@@ -31,8 +31,8 @@ def compute(snapshot):
     result = {
         "courses": len(rows),
         "totalSeats": sum(r["capacity"] for r in rows),
-        "registrations": len(regs),  # số bản ghi = số chỗ đã bị chiếm
-        "successfulStudents": len(pairs),  # số cặp (sinh viên, lớp) khác nhau
+        "registrations": len(regs),  # record count = seats actually occupied
+        "successfulStudents": len(pairs),  # distinct (student, course) pairs
         "duplicateRegistrations": len(regs) - len(pairs),
         "overbookedSeats": sum(r["over"] for r in rows),
         "coursesOverCapacity": sum(1 for r in rows if r["over"] > 0),
@@ -49,7 +49,7 @@ def compute(snapshot):
 
 
 def cross_check_k6(result, summary_path):
-    """So số sinh viên k6 được báo "ok" với số có bản ghi trong DB."""
+    """Compare the number of students k6 reported as "ok" against records stored in the DB."""
     metrics = json.loads(Path(summary_path).read_text(encoding="utf-8"))["metrics"]
     reported = int(metrics.get("out_registered", {}).get("values", {}).get("count", 0))
     result["k6"] = {"reportedRegistered": reported, "mismatch": reported - result["successfulStudents"]}
@@ -57,7 +57,7 @@ def cross_check_k6(result, summary_path):
 
 
 def wait_and_snapshot(store, settle, interval=3):
-    """Stage 3 có thể còn message trong hàng đợi: chờ tới khi số đăng ký ngừng đổi (tối đa `settle` giây)."""
+    """Stage 3 may still have messages in the queue: wait until the registration count stabilizes (up to `settle` seconds)."""
     snap = store.snapshot()
     deadline = time.monotonic() + settle
     while time.monotonic() < deadline:
@@ -72,28 +72,28 @@ def wait_and_snapshot(store, settle, interval=3):
 
 
 def report(r):
-    ok = lambda b: "OK " if b else "SAI"
+    ok = lambda b: "OK  " if b else "FAIL"
     lines = [
-        f"Lớp: {r['courses']} | tổng chỗ: {r['totalSeats']} | lớp đã đầy: {r['fullCourses']}",
-        f"Đăng ký thành công (sinh viên): {r['successfulStudents']}  (bản ghi: {r['registrations']})",
-        f"[{ok(r['checks']['noOverbooking'])}] Chỗ vượt sĩ số : {r['overbookedSeats']} "
-        f"(ở {r['coursesOverCapacity']} lớp)",
-        f"[{ok(r['checks']['noDuplicates'])}] Đăng ký trùng  : {r['duplicateRegistrations']}",
-        f"[{ok(r['checks']['countersConsistent'])}] Lệch bộ đếm    : {r['counterMismatch']} "
-        "(|enrolled − số bản ghi|, cộng mọi lớp)",
+        f"Courses: {r['courses']} | total seats: {r['totalSeats']} | full courses: {r['fullCourses']}",
+        f"Successful registrations (students): {r['successfulStudents']}  (records: {r['registrations']})",
+        f"[{ok(r['checks']['noOverbooking'])}] Overbooked seats       : {r['overbookedSeats']} "
+        f"(across {r['coursesOverCapacity']} courses)",
+        f"[{ok(r['checks']['noDuplicates'])}] Duplicate registrations: {r['duplicateRegistrations']}",
+        f"[{ok(r['checks']['countersConsistent'])}] Counter mismatch       : {r['counterMismatch']} "
+        "(|enrolled − record count|, summed across all courses)",
     ]
     if "k6" in r:
-        lines.append(f"[{ok(r['checks']['k6MatchesDb'])}] k6 báo ok: {r['k6']['reportedRegistered']} "
-                     f"(lệch so với DB: {r['k6']['mismatch']:+d})")
-    lines.append("KẾT LUẬN: " + ("ĐÚNG" if all(r["checks"].values()) else "CÓ SAI LỆCH"))
+        lines.append(f"[{ok(r['checks']['k6MatchesDb'])}] k6 reported ok: {r['k6']['reportedRegistered']} "
+                     f"(diff vs DB: {r['k6']['mismatch']:+d})")
+    lines.append("RESULT: " + ("PASS" if all(r["checks"].values()) else "MISMATCH DETECTED"))
     return "\n".join(lines)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--settle", type=float, default=0, help="chờ tối đa bao nhiêu giây cho hàng đợi xử lý xong (Stage 3)")
-    p.add_argument("--k6-summary", help="file JSON do k6 ghi ra, để đối chiếu")
-    p.add_argument("--out", help="ghi kết quả ra file JSON")
+    p.add_argument("--settle", type=float, default=0, help="max seconds to wait for the queue to drain (Stage 3)")
+    p.add_argument("--k6-summary", help="JSON summary file produced by k6 for cross-checking")
+    p.add_argument("--out", help="write verification result to a JSON file")
     add_store_args(p)
     args = p.parse_args()
 
