@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in – Course Registration</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/mybk.css">
+  <script src="config.js"></script>
+  <script src="js/api.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body>
+  <!-- Local login (without Cognito): unsigned JWT accepted by local/server.py. On AWS redirects to Cognito Hosted UI. -->
+  <header class="mybk-navbar">
+    <div class="max-w-7xl mx-auto px-4 py-2.5 flex items-center gap-2.5">
+      <img src="img/bk-logo.png" alt="BK" class="w-8 h-8 object-contain bg-white/95 rounded p-0.5 shadow-sm">
+      <span class="font-semibold tracking-wide text-sm sm:text-base uppercase">Course Registration</span>
+    </div>
+  </header>
+
+  <main class="max-w-md mx-auto px-4 py-10" x-data="{ user: '' }">
+    <div class="mybk-box overflow-hidden">
+      <div class="px-6 pt-6 pb-4 text-center border-b border-gray-100">
+        <img src="img/bk-logo.png" alt="HCMUT" class="w-14 h-14 mx-auto mb-3 object-contain">
+        <h1 class="text-lg font-semibold text-gray-800">HCMUT Course Registration</h1>
+        <p class="text-xs text-gray-500 mt-1">Local sign-in: enter any student ID or pick a demo account.</p>
+      </div>
+      <div class="p-6">
+        <form class="space-y-3 mb-5" @submit.prevent="fakeLogin(user)">
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1" for="login-user">Student ID / Username</label>
+            <input id="login-user"
+                   class="mybk-input w-full px-3 py-2 text-sm"
+                   placeholder="e.g. sv001 or 2352074"
+                   data-testid="login-username" x-model="user">
+          </div>
+          <button class="mybk-btn-primary w-full py-2 rounded-sm text-sm font-medium" data-testid="login-submit">
+            Log in
+          </button>
+        </form>
+        <div class="border-t border-gray-100 pt-4">
+          <div class="text-xs font-medium text-gray-500 mb-2">Quick demo accounts</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <template x-for="u in ['sv001', 'sv002', 'sv003', 'admin']" :key="u">
+              <button type="button"
+                      class="mybk-btn-default px-3 py-1.5 rounded-sm text-xs font-medium"
+                      :data-testid="'login-' + u" x-text="u" @click="fakeLogin(u)"></button>
+            </template>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    if (COGNITO) login();
+
+    function fakeLogin(user) {
+      if (!user) return;
+      const b64 = s => btoa(unescape(encodeURIComponent(s))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+      const c = {
+        sub: user,
+        'cognito:username': user,
+        'cognito:groups': user === 'admin' ? ['admin'] : [],
+        exp: Math.floor(Date.now() / 1000) + 86400,
+      };
+      localStorage.setItem('token', b64('{"alg":"none"}') + '.' + b64(JSON.stringify(c)) + '.');
+      sessionStorage.removeItem('selectedRound');
+      location.href = 'index.html';
+    }
+  </script>
+</body>
+</html>

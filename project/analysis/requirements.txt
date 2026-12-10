@@ -1,0 +1,6 @@
+pandas>=2.2
+numpy>=1.26
+matplotlib>=3.8
+ipykernel>=6.29
+nbconvert>=7.16
+boto3>=1.34  # chỉ cần cho fetch_cloudwatch.py

@@ -1,0 +1,163 @@
+{
+  "courses": 20,
+  "totalSeats": 1000,
+  "registrations": 1066,
+  "successfulStudents": 963,
+  "duplicateRegistrations": 103,
+  "overbookedSeats": 66,
+  "coursesOverCapacity": 20,
+  "fullCourses": 20,
+  "counterMismatch": 66,
+  "perCourse": [
+    {
+      "courseId": "C01",
+      "capacity": 50,
+      "enrolled": 50,
+      "registrations": 54,
+      "over": 4
+    },
+    {
+      "courseId": "C02",
+      "capacity": 50,
+      "enrolled": 50,
+      "registrations": 53,
+      "over": 3
+    },
+    {
+      "courseId": "C03",
+      "capacity": 50,
+      "enrolled": 50,
+      "registrations": 56,
+      "over": 6
+    },
+    {
+      "courseId": "C04",
+      "capacity": 50,
+      "enrolled": 50,
+      "registrations": 54,
+      "over": 4
+    },
+    {
+      "courseId": "C05",
+      "capacity": 50,
+      "enrolled": 50,
+      "registrations": 51,
+      "over": 1
+    },
+    {
+      "courseId": "C06",
+      "capacity": 50,
+      "enrolled": 50,
+      "registrations": 56,
+      "over": 6
+    },
+    {
+      "courseId": "C07",
+      "capacity": 50,
+      "enrolled": 50,
+      "registrations": 54,
+      "over": 4
+    },
+    {
+      "courseId": "C08",
+      "capacity": 50,
+      "enrolled": 50,
+      "registrations": 54,
+      "over": 4
+    },
+    {
+      "courseId": "C09",
+      "capacity": 50,
+      "enrolled": 50,
+      "registrations": 51,
+      "over": 1
+    },
+    {
+      "courseId": "C10",
+      "capacity": 50,
+      "enrolled": 50,
+      "registrations": 52,
+      "over": 2
+    },
+    {
+      "courseId": "C11",
+      "capacity": 50,
+      "enrolled": 50,
+      "registrations": 52,
+      "over": 2
+    },
+    {
+      "courseId": "C12",
+      "capacity": 50,
+      "enrolled": 50,
+      "registrations": 55,
+      "over": 5
+    },
+    {
+      "courseId": "C13",
+      "capacity": 50,
+      "enrolled": 50,
+      "registrations": 52,
+      "over": 2
+    },
+    {
+      "courseId": "C14",
+      "capacity": 50,
+      "enrolled": 50,
+      "registrations": 53,
+      "over": 3
+    },
+    {
+      "courseId": "C15",
+      "capacity": 50,
+      "enrolled": 50,
+      "registrations": 54,
+      "over": 4
+    },
+    {
+      "courseId": "C16",
+      "capacity": 50,
+      "enrolled": 50,
+      "registrations": 51,
+      "over": 1
+    },
+    {
+      "courseId": "C17",
+      "capacity": 50,
+      "enrolled": 50,
+      "registrations": 55,
+      "over": 5
+    },
+    {
+      "courseId": "C18",
+      "capacity": 50,
+      "enrolled": 50,
+      "registrations": 53,
+      "over": 3
+    },
+    {
+      "courseId": "C19",
+      "capacity": 50,
+      "enrolled": 50,
+      "registrations": 52,
+      "over": 2
+    },
+    {
+      "courseId": "C20",
+      "capacity": 50,
+      "enrolled": 50,
+      "registrations": 54,
+      "over": 4
+    }
+  ],
+  "checks": {
+    "noOverbooking": false,
+    "noDuplicates": false,
+    "countersConsistent": false,
+    "k6MatchesDb": true
+  },
+  "k6": {
+    "reportedRegistered": 963,
+    "mismatch": 0
+  }
+}

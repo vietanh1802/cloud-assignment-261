@@ -40,3 +40,6 @@ build/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Web: config.js do server ở máy hoặc CDK sinh ra
+project/app/web/config.js

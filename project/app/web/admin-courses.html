@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Classes – Course Registration</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/mybk.css">
+  <script src="config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body>
+  <main class="max-w-7xl mx-auto px-2 sm:px-4 py-4" x-data="manage()">
+    <section class="mybk-panel">
+      <div class="mybk-banner">
+        <span class="uppercase font-semibold tracking-wide">CLASS MANAGEMENT</span>
+      </div>
+
+      <div class="p-3 sm:p-4 space-y-4">
+        <p class="text-sm text-red-700 bg-red-50 border border-red-200 rounded-sm px-3 py-2"
+           data-testid="courses-error" x-show="error" x-text="error"></p>
+        <p class="text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-sm px-3 py-2"
+           data-testid="courses-message" x-show="message" x-text="message"></p>
+
+        <div class="mybk-box overflow-hidden">
+          <div class="mybk-box-header">All Classes</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-[#f9f9f9] border-b border-gray-200 text-gray-700">
+                <tr>
+                  <th class="px-3 py-2.5 font-semibold">Class</th>
+                  <th class="px-3 py-2.5 font-semibold hidden sm:table-cell">Instructor</th>
+                  <th class="px-3 py-2.5 font-semibold text-right">Registered</th>
+                  <th class="px-3 py-2.5 font-semibold">Capacity</th>
+                  <th class="px-3 py-2.5"></th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                <template x-for="c in courses" :key="c.courseId">
+                  <tr class="hover:bg-gray-50" data-testid="admin-course-row">
+                    <td class="px-3 py-2">
+                      <span class="font-semibold text-[#337ab7] mr-1.5" x-text="c.courseId"></span>
+                      <span class="text-gray-800" x-text="c.name"></span>
+                    </td>
+                    <td class="px-3 py-2 hidden sm:table-cell text-gray-600" x-text="c.instructor"></td>
+                    <td class="px-3 py-2 text-right tabular-nums font-medium" :data-testid="'enrolled-' + c.courseId" x-text="c.enrolled"></td>
+                    <td class="px-3 py-2 whitespace-nowrap">
+                      <input type="number" min="1" class="mybk-input px-2 py-1 w-20 text-sm"
+                             :data-testid="'capacity-' + c.courseId" x-model.number="c.capacity">
+                      <button class="mybk-btn-default px-3 py-1 rounded-sm text-xs font-medium ml-1"
+                              :data-testid="'save-' + c.courseId" @click="save(c)">Save</button>
+                    </td>
+                    <td class="px-3 py-2 text-right">
+                      <button class="mybk-link text-sm font-medium" :data-testid="'students-' + c.courseId" @click="show(c)">Students</button>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+            <p class="px-3 py-4 text-sm text-gray-500" x-show="!loaded">Loading…</p>
+          </div>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-4">
+          <form class="mybk-box text-sm" @submit.prevent="add()">
+            <div class="mybk-box-header">Add Class</div>
+            <div class="p-4 grid gap-2.5">
+              <input class="mybk-input px-3 py-1.5" placeholder="Class code"
+                     data-testid="add-id" x-model="form.courseId" required>
+              <input class="mybk-input px-3 py-1.5" placeholder="Course name"
+                     data-testid="add-name" x-model="form.name" required>
+              <input class="mybk-input px-3 py-1.5" placeholder="Instructor"
+                     data-testid="add-instructor" x-model="form.instructor">
+              <input class="mybk-input px-3 py-1.5" placeholder="Schedule"
+                     data-testid="add-schedule" x-model="form.schedule">
+              <input type="number" min="1" class="mybk-input px-3 py-1.5"
+                     placeholder="Capacity" data-testid="add-capacity" x-model.number="form.capacity" required>
+              <button class="justify-self-start mybk-btn-primary px-4 py-1.5 rounded-sm text-sm font-medium"
+                      data-testid="add-submit">Add</button>
+            </div>
+          </form>
+
+          <div class="mybk-box text-sm" x-show="list">
+            <div class="mybk-box-header flex items-center">
+              <span class="mr-auto" data-testid="students-title" x-text="list && 'Students in ' + list.courseId"></span>
+              <button class="mybk-btn-default px-3 py-1 rounded-sm text-xs font-medium"
+                      data-testid="export-csv" @click="exportCsv()">Export CSV</button>
+            </div>
+            <div class="p-4">
+              <table class="w-full">
+                <template x-for="(s, i) in list ? list.students : []" :key="s.studentId">
+                  <tr class="border-t border-gray-100 first:border-t-0" data-testid="student-row">
+                    <td class="py-1.5 w-10 text-gray-500 tabular-nums" x-text="i + 1"></td>
+                    <td class="py-1.5 font-medium text-gray-800" x-text="s.studentId"></td>
+                  </tr>
+                </template>
+              </table>
+              <p class="text-gray-500" x-show="list && !list.students.length">No students yet.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function manage() {
+      return {
+        courses: [], list: null, error: '', message: '', loaded: false,
+        form: { courseId: '', name: '', instructor: '', schedule: '', capacity: 50 },
+        async init() { await this.load(); },
+        async load() {
+          try { this.courses = (await api('GET', '/admin/courses')).courses; } catch (e) { this.error = 'Could not load classes'; }
+          this.loaded = true;
+        },
+        done(msg) { this.message = msg; this.error = ''; },
+        fail(e, msg) { this.message = ''; this.error = (e.data && e.data.message) || msg; },
+        async save(c) {
+          try {
+            await api('PATCH', '/admin/courses', { courseId: c.courseId, capacity: c.capacity });
+            this.done(`Saved capacity for ${c.courseId}: ${c.capacity}`);
+          } catch (e) { this.fail(e, 'Could not save capacity'); }
+        },
+        async add() {
+          try {
+            await api('POST', '/admin/courses', this.form);
+            this.done('Added class ' + this.form.courseId);
+            this.form = { courseId: '', name: '', instructor: '', schedule: '', capacity: 50 };
+            await this.load();
+          } catch (e) { this.fail(e, 'Could not add class'); }
+        },
+        async show(c) {
+          try { this.list = await api('GET', `/admin/courses/${c.courseId}/students`); } catch (e) { this.fail(e, 'Could not load students'); }
+        },
+        async exportCsv() {
+          const res = await fetch(`${API_URL}/admin/courses/${this.list.courseId}/students?format=csv`,
+                                  { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } });
+          if (!res.ok) return this.fail({}, 'Could not export CSV');
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(await res.blob());
+          a.download = this.list.courseId + '.csv';
+          a.click();
+          URL.revokeObjectURL(a.href);
+        },
+      };
+    }
+  </script>
+</body>
+</html>

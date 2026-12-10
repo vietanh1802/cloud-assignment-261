@@ -1,0 +1,18 @@
+{
+  "version": 3,
+  "n": 5,
+  "students": 1000,
+  "duration": "10s",
+  "doubleClick": 0.1,
+  "courses": 20,
+  "capacity": 50,
+  "baseUrl": "fake",
+  "target": "fake",
+  "table": null,
+  "capacityMode": "provisioned",
+  "note": "SỐ LIỆU GIẢ (make_fake_data.py)",
+  "startedAt": "2026-11-28T03:30:00+00:00",
+  "k6EndedAt": "2026-11-28T03:30:15.033628+00:00",
+  "endedAt": "2026-11-28T03:30:15.033628+00:00",
+  "k6ExitCode": 0
+}

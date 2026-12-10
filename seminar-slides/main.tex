@@ -1,0 +1,82 @@
+% English seminar, redesigned from the supplied HCMUT deck.
+% Theory adapted from David Eyers, COSC349 Lecture 16 (2026), CC BY-NC-SA 4.0.
+% Compile with XeLaTeX. Preserve the original HCMUT background assets.
+\documentclass[aspectratio=169]{beamer}
+\usetheme{Madrid}
+\usefonttheme{structurebold}
+\usefonttheme[onlymath]{serif}
+\definecolor{BKTemplate}{rgb}{0.11765,0.30588,0.47451}
+\definecolor{BKLight}{rgb}{0.86,0.91,0.96}
+\definecolor{BKOrange}{rgb}{0.85,0.40,0.05}
+\usecolortheme[named=BKTemplate]{structure}
+\setbeamercolor{title}{fg=BKTemplate,bg=}
+\setbeamertemplate{navigation symbols}{}
+\setbeamerfont{author}{size=\footnotesize}
+\setbeamersize{text margin left=0.7cm,text margin right=0.7cm}
+\usepackage{fontspec}
+\setsansfont{TeX Gyre Heros}
+\setmonofont{TeX Gyre Cursor}[Scale=0.90]
+\usepackage{booktabs,microtype,amsmath,graphicx,xcolor,colortbl,tikz,listings,array,etoolbox}
+\usetikzlibrary{arrows.meta,positioning}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\tikzset{stage/.style={draw=BKTemplate,fill=BKLight,rounded corners=2pt,minimum height=0.95cm,text width=3.0cm,align=center,font=\small}}
+\lstset{basicstyle=\ttfamily\scriptsize,backgroundcolor=\color{BKLight},frame=single,rulecolor=\color{BKTemplate!40},columns=fullflexible,breaklines=true,keepspaces=true,showstringspaces=false,xleftmargin=4pt,xrightmargin=4pt}
+\urlstyle{same}
+\input{info}
+\input{results}
+\newcommand{\result}[2][2cm]{\ifdefempty{#2}{{\color{BKOrange}\rule{#1}{0.5pt}}}{#2}}
+\newcommand{\theorysource}[1]{}
+\newcommand{\websource}[2]{\par\vfill{\fontsize{7}{8.5}\selectfont\color{gray}\href{#2}{#1}\par\url{#2}\par}}
+\newcommand{\codesource}[1]{\par\vfill{\fontsize{7}{8.5}\selectfont\color{gray}Source: #1, aws-samples/one-observability-demo (revision \texttt{0ec6e5f}).\par}}
+\newcommand{\evidence}[3]{%
+\IfFileExists{images/demo/#1}{\includegraphics[width=\linewidth,height=5.3cm,keepaspectratio]{images/demo/#1}}{%
+\fcolorbox{BKOrange}{white}{\parbox[c][4.15cm][c]{0.94\linewidth}{\centering
+{\small\color{BKOrange}\textbf{ADD AFTER DEMO}}\par\medskip
+{\small #2}\par\medskip{\scriptsize #3}\par\medskip
+{\tiny\texttt{images/demo/\detokenize{#1}}}}}}}
+\hypersetup{pdftitle={Observability on AWS: Theory and PetAdoptions},pdfauthor={Team S3curity},pdfsubject={CO3141 seminar}}
+\title[\DeckShortTitle]{\vspace*{0.6cm}\\\textbf{SEMINAR}\\\textbf{\DeckTitle}}
+\newcommand{\CoverInformation}{%
+\begin{minipage}{10.8cm}
+\small\textbf{\textcolor{BKTemplate}{CO3141} Cloud Computing, \Semester}\par
+\vspace{4pt}
+{\color{BKTemplate}\rule{1.2cm}{0.7pt}}{\color{BKTemplate!45}\rule{0.4cm}{0.7pt}}\par
+\vspace{6pt}
+\footnotesize
+\begin{tabular}{@{}l@{\hspace{0.4em}}l@{}}
+\textcolor{BKTemplate}{\textbf{Group:}} & \textbf{S3curity}\\[3pt]
+\textcolor{BKTemplate}{\textbf{Members:}} & \textbf{\NameVietAnh{} (\IdVietAnh)}\\
+& \textbf{\NameKhoa{} (\IdKhoa)}\\
+& \textbf{\NameNam{} (\IdNam)}
+\end{tabular}
+\end{minipage}}
+\author[\TeamName]{Team S3curity}
+\renewcommand{\insertauthor}{\CoverInformation}
+\institute[HCMUT]{Faculty of Computer Science and Engineering\\Ho Chi Minh City University of Technology -- VNU-HCM}
+\date[\PresentationDate]{}
+% One dedicated transition slide for each of the five sections.
+\AtBeginSection[]{
+  \begin{frame}
+    \frametitle{\insertsectionhead}
+    \tableofcontents[currentsection,hideallsubsections]
+    \note{Introduce the current section and briefly connect it with the previous section.}
+  \end{frame}
+}
+\begin{document}
+\setbeamertemplate{background canvas}{\includegraphics[width=\paperwidth,height=\paperheight]{images/FrontBackground.pdf}}
+\begin{frame}[plain]
+\titlepage
+\note{Introduce the team and the subject. We explain the theory using David Eyers's Cloud Observability lecture as a foundation, then break a real AWS deployment of the PetAdoptions sample on purpose and investigate the payment incident. The orange blanks are reserved for measurements and screenshots from the group's experiment.}
+\end{frame}
+\setbeamertemplate{background canvas}{\includegraphics[width=\paperwidth,height=\paperheight]{images/Background.pdf}}
+% The inputs follow the talk order. Each frame's notes identify its role.
+\input{content/00-0-intro}
+\input{content/01-1-metrics}
+\input{content/02-2-logs}
+\input{content/03-3-traces}
+\input{content/04-1-metrics}
+\input{content/05-0-intro}
+\input{content/06-4-petadoptions}
+\input{content/07-5-conclusion}
+\input{content/08-6-references}
+\end{document}
