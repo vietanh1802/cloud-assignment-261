@@ -1,0 +1,6 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+We set out to design a course registration system that survives ten thousand students clicking within ten seconds, and built it three times to find out what that takes. The three Stages answer the three problems of Section~\ref{sec:design}. Serverless services add and remove capacity on their own, which every Stage relied on. Correctness under parallel execution came only from a conditional, atomic write: the read-then-write design overbooked 6,662 seats, the atomic one none. Surviving the burst came from protecting the slow layer: writing directly made 61.6\% of requests fail, while a queue drained by five workers kept errors at or below 0.01\%, at the price of waiting for the result.
+
+Elasticity, in short, is not something a system gets by running on elastic services. It is a property of the design: every write must be safe to run in parallel, and every layer that cannot grow as fast as the others must be shielded from the burst.

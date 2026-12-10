@@ -1,0 +1,29 @@
+{
+  "source": "fake",
+  "lambda": {
+    "register": {
+      "invocations": 1110,
+      "errors": 0,
+      "throttles": 0,
+      "avgDurationMs": 55,
+      "memoryMb": 256
+    }
+  },
+  "sqs": null,
+  "dynamodb": {
+    "consumedWcu": 4436.0,
+    "consumedRcu": 0.5,
+    "writeThrottleEvents": 0,
+    "readThrottleEvents": 0
+  },
+  "apigw": {
+    "count": 1110,
+    "5xx": 0,
+    "4xx": 0,
+    "latencyP95Ms": 99.30091074560718
+  },
+  "window": {
+    "start": "2026-11-28T02:30:00+00:00",
+    "end": "2026-11-28T02:30:16+00:00"
+  }
+}

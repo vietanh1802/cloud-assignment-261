@@ -1,0 +1,33 @@
+\section{Implementation}
+\label{sec:implementation}
+
+\subsection{Infrastructure as code}
+The whole system is one AWS CDK application written in Python, split into nine stacks: the web hosting (\texttt{ProjectWeb}, \texttt{ProjectWebFiles}), sign-in (\texttt{ProjectAuth}), one stack per Stage (\texttt{ProjectStage1}, \texttt{ProjectStage2}, \texttt{ProjectStage3}), the Demo Lab (\texttt{ProjectLab}), the HTTP API (\texttt{ProjectApi}) and the CloudWatch dashboard (\texttt{ProjectDashboard}). Every route and the Lambda behind it are declared in one list in \texttt{infra/routes.py}, so the API in Table~\ref{tab:api} and the deployed API cannot drift apart. \texttt{cdk deploy --all} builds everything in about fifteen minutes and seeds 20 classes of 50 seats per Stage; \texttt{cdk destroy --all} removes it again.
+
+The web pages are static HTML with Alpine.js for interactivity and Tailwind CSS for styling, loaded from a CDN. There is no build step: the files in \texttt{app/web/} are uploaded to S3 as they are.
+
+\subsection{Student pages}
+The catalog lists every class with its remaining seats, which refresh on their own. A student can search by name and hide full classes. Pressing \emph{Register} returns at once and the button changes to \emph{Processing}; a few seconds later it becomes \emph{Registered} or \emph{Class full} (Figure~\ref{fig:app-student}). \emph{My classes} lists the student's registrations and lets them drop one; dropping is a small synchronous transaction that removes the registration and frees the seat.
+
+\shot{app-student}{Catalog after three registrations: each class shows Registered and one seat fewer.}
+\shot{app-my}{My classes, with the option to drop a class.}
+
+\subsection{Registration office pages}
+The registration office opens and closes the round on the \emph{Rounds} page; the receiver caches this flag for up to five seconds, so closing takes effect within that time. \emph{Monitor} shows a round as it happens: how full each class is, how many requests wait in the queue, an estimate of when the queue will be empty, and the counts of Registered, Rejected, Failed and Overbooking (Figure~\ref{fig:app-monitor}). \emph{Classes} lets the office change a capacity, add a class and export a class list as CSV. \emph{Failed requests} shows messages that reached the DLQ and sends them back to the queue with one click.
+
+\shot{app-monitor}{Monitor after a 5,000-student burst on Stage 3: 1,000 registered, 4,000 correctly rejected, no failures, every class at exactly 50.}
+\shot{app-failed}{Failed requests: messages in the DLQ can be sent back for processing.}
+
+\subsection{Demo Lab}
+The Demo Lab makes the three designs visible. The presenter picks a Stage, resets it to 20 classes of 50 seats, enters a number of students and presses \emph{Simulate}. Twenty Lambda functions then act as students and send registrations through the real HTTP API within ten seconds, about one in ten of them clicking twice. The page shows each class as \emph{registered / capacity}, marks classes over capacity in red, and keeps a table that compares the latest run of every Stage (Figures~\ref{fig:lab-stage1-overbooking} and \ref{fig:app-lab}). The Demo Lab is a demonstration on the deployed system; its numbers illustrate the behaviour and are not the measurements of Section~\ref{sec:evaluation}.
+
+\shot{lab-stage1-overbooking}{Demo Lab after a 5,000-student burst on Stage 1: every class is over capacity and marked red.}
+\shot{app-lab}{Demo Lab comparison after the same 5,000-student burst on each Stage (6 Dec 2026).}
+
+\subsection{Monitoring}
+The CloudWatch dashboard \texttt{project-261} puts the signals that tell the story on one screen: Lambda concurrency per function, the queue length, DynamoDB throttle events and errors. Figure~\ref{fig:dashboard} covers the Demo Lab runs recorded for the video. The Stage~2 burst appears as a spike of about 400 API errors, while the Stage~3 burst produces no errors but a queue of over 4,000 messages that the workers drain within a few minutes.
+
+\shot{dashboard}{CloudWatch dashboard during the Demo Lab runs (times in UTC): the Stage 2 burst shows as API errors, the Stage 3 burst as a queue that fills and drains.}
+
+\subsection{Testing}
+One test suite runs both on a laptop and against the deployed system. The API tests (pytest) call the HTTP API through a base URL. On a laptop that URL points to a local server that runs the real Lambda handlers against simulated DynamoDB and SQS (moto); against AWS it is the real API. The end-to-end tests (Playwright) drive a browser through the student, admin and Demo Lab pages, including a phone-sized screen, and find elements by \texttt{data-testid} so that changes in wording do not break them. The suite has 78 tests, and all of them pass against the local server.

@@ -1,0 +1,58 @@
+% Conclusion for the PetAdoptions demo. See SOURCES.md for attribution.
+
+\section{Conclusion}
+\begin{frame}
+\frametitle{Demo Scope and Limitations}
+\small
+\begin{columns}[T]
+\begin{column}{0.47\textwidth}
+\textbf{What the demo validates}\par\medskip
+\begin{itemize}
+\item Correlating SLO alarms, metrics, traces, logs and CloudTrail isolates a config fault systematically.
+\item OpenTelemetry separates app instrumentation from AWS observability backends.
+\item Shared \texttt{trace\_id} and timestamps link X-Ray traces, Logs Insights and CloudTrail.
+\item Rollback is verified on live SLI recovery rather than assumed.
+\end{itemize}
+\end{column}
+\begin{column}{0.49\textwidth}
+\textbf{Practical limitations}\par\medskip
+\begin{itemize}
+\item The fault is injected on purpose; real incidents often involve multiple overlapping causes.
+\item Metric, alarm and CloudTrail delivery introduce delays of several minutes.
+\item Production pipelines still require careful sampling, retention and access controls.
+\item One controlled run demonstrates the method, not a production SLA.
+\end{itemize}
+\end{column}
+\end{columns}
+\theorysource{18, 20}
+\note{The demo validates a repeatable investigation workflow: alert on user impact, narrow down with metrics and traces, explain with structured logs, find the trigger in CloudTrail, and verify recovery after rollback. At the same time, it is important to stay honest about limits: we injected a known single-parameter fault, telemetry delivery has a delay of a few minutes, and production observability requires managing sampling, retention and security controls.}
+\end{frame}
+
+\begin{frame}
+\frametitle{Key Takeaways}
+\small
+\begin{enumerate}
+\item \textbf{Alert on what users feel.} Failed payments burn the SLO budget; that is what pages a human.
+\item \textbf{Combine evidence.} Metrics say where, traces say which step, logs say why, CloudTrail says what changed.
+\item \textbf{Use open standards.} OpenTelemetry instruments the code; AWS stores and analyses the data.
+\item \textbf{Verify the fix.} Make a prediction, roll back, and watch the SLI recover.
+\end{enumerate}
+\bigskip
+\centering\textbf{Make the system explain itself, then check that the change helped.}
+\theorysource{19--20}
+\note{Four ideas to remember. Page on user impact, measured by an SLI, not on a raw resource metric. Use each signal for the question it answers best and connect them with trace IDs and time. Instrument with an open standard so the backend can change. And treat a fix as an experiment: predict the effect, apply it, and check the evidence.}
+\end{frame}
+
+\begin{frame}
+\frametitle{Q\&A}
+\small
+\centering
+\vspace{0.5cm}
+{\LARGE Thank you for your attention}\par\bigskip
+{\Large Questions \& Answers}\par\bigskip
+\textbf{Observability on AWS}\par\smallskip
+CloudWatch, X-Ray and OpenTelemetry\par\bigskip
+{\small \NameVietAnh{} \quad \NameKhoa{} \quad \NameNam{}}
+
+\note{Invite questions about the SLO and burn rate, how the trace ID links traces and logs, OpenTelemetry on AWS, and CloudTrail auditing.}
+\end{frame}

@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo Lab – Course Registration</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/mybk.css">
+  <script src="config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body>
+  <main class="max-w-7xl mx-auto px-2 sm:px-4 py-4" x-data="lab()">
+    <section class="mybk-panel">
+      <div class="mybk-banner flex flex-wrap items-center justify-between gap-2">
+        <span class="uppercase font-semibold tracking-wide">DEMO LAB – THREE ARCHITECTURE STAGES</span>
+        <span class="text-xs text-white/85">Side-by-side burst comparison</span>
+      </div>
+
+      <div class="p-3 sm:p-4 space-y-4">
+        <!-- Stage Tabs -->
+        <div class="flex flex-wrap gap-2">
+          <template x-for="[id, name] in STAGES" :key="id">
+            <button class="px-3.5 py-1.5 rounded-sm text-sm font-medium transition-colors"
+                    :class="stage === id ? 'mybk-btn-primary' : 'mybk-btn-default'"
+                    :data-testid="'lab-stage-' + id" @click="pick(id)" x-text="name"></button>
+          </template>
+        </div>
+
+        <!-- Architecture Diagram Box -->
+        <div class="mybk-box p-4 text-sm">
+          <p class="mb-3 text-gray-700" x-text="NOTES[stage]"></p>
+          <a :href="'img/' + stage + '.png'" target="_blank">
+            <img class="w-full max-h-96 object-contain" data-testid="lab-diagram" :src="'img/' + stage + '.png'" alt="Architecture diagram">
+          </a>
+        </div>
+
+        <!-- Simulation Control Bar -->
+        <div class="mybk-box p-4 text-sm" id="controls">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <label class="text-gray-600 font-medium" for="sim-students">Students</label>
+            <input id="sim-students" type="number" min="1" max="5000" step="100"
+                   class="w-24 mybk-input px-2.5 py-1.5 text-sm"
+                   data-testid="lab-sim-students" x-model.number="students">
+            <button class="mybk-btn-primary px-4 py-1.5 rounded-sm text-sm font-medium"
+                    data-testid="lab-simulate" :disabled="busy || s?.resetting" @click="simulate()">Simulate round opening</button>
+            <button class="sm:ml-auto mybk-btn-default px-3.5 py-1.5 rounded-sm text-sm font-medium"
+                    data-testid="lab-reset" :disabled="busy || s?.resetting" @click="reset()">Reset to 20 classes × 50 seats</button>
+          </div>
+          <div class="mt-2.5 flex flex-wrap gap-x-3 text-xs" x-show="s?.resetting || message || error">
+            <span class="text-[#3c8dbc] font-medium" data-testid="lab-resetting" x-show="s?.resetting">Resetting…</span>
+            <span class="text-gray-600" data-testid="lab-sim-message" x-show="message" x-text="message"></span>
+            <span class="text-red-600 font-medium" data-testid="lab-error" x-show="error" x-text="error"></span>
+          </div>
+        </div>
+
+        <p class="text-sm text-gray-500" x-show="!s">Loading…</p>
+
+        <!-- Live Metrics -->
+        <div class="grid grid-cols-2 gap-3 text-sm" :class="stage === 'stage3' ? 'sm:grid-cols-6' : 'sm:grid-cols-5'" x-show="s">
+          <template x-for="[key, label, accent] in METRICS" :key="key">
+            <div class="bg-white border border-gray-200 rounded-sm p-3 shadow-sm border-t-[3px]"
+                 :style="'border-top-color:' + (key === 'overbooking' && s?.overbooking ? '#dd4b39' : accent)"
+                 :class="key === 'overbooking' && s?.overbooking ? 'bg-red-50/70' : ''">
+              <div class="text-xs text-gray-500 font-medium" x-text="label"></div>
+              <div class="text-3xl font-semibold tabular-nums mt-1"
+                   :class="key === 'overbooking' && s?.overbooking ? 'text-red-600' : 'text-gray-800'"
+                   :data-testid="'lab-' + key" x-text="s?.[key]"></div>
+            </div>
+          </template>
+          <div class="bg-white border border-gray-200 rounded-sm p-3 shadow-sm border-t-[3px] border-t-[#00c0ef]"
+               x-show="stage === 'stage3'" data-testid="lab-queue-box">
+            <div class="text-xs text-gray-500 font-medium">Queue</div>
+            <div class="text-3xl font-semibold tabular-nums mt-1 text-gray-800" data-testid="lab-queue" x-text="s?.queue"></div>
+          </div>
+        </div>
+
+        <!-- Per-Class Seat Grid -->
+        <div class="mybk-box text-sm" x-show="s">
+          <div class="mybk-box-header">Registrations / capacity per class</div>
+          <div class="p-4">
+            <div class="grid grid-cols-4 sm:grid-cols-10 gap-2">
+              <template x-for="c in s?.courses || []" :key="c.courseId">
+                <div class="border rounded-sm px-1 py-1.5 text-center"
+                     :class="c.registered > c.capacity ? 'border-red-300 bg-red-50 text-red-700' : 'border-gray-200 bg-gray-50/40'">
+                  <div class="text-xs font-semibold text-[#337ab7]" x-text="c.courseId"></div>
+                  <div class="font-medium tabular-nums text-xs mt-0.5" :data-testid="'lab-course-' + c.courseId"
+                       x-text="c.registered + '/' + c.capacity"></div>
+                </div>
+              </template>
+            </div>
+            <p class="text-xs text-gray-500 mt-2.5" x-show="stage !== 'stage3'">
+              Rejected and Failed for Stage 1/2 come from the simulation results (the stage tables do not store them).
+            </p>
+          </div>
+        </div>
+
+        <!-- Stage Comparison Table -->
+        <div class="mybk-box overflow-hidden">
+          <div class="mybk-box-header">Stage comparison</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm" data-testid="lab-compare">
+              <thead class="bg-[#f9f9f9] text-gray-700 border-b border-gray-200">
+                <tr>
+                  <th class="px-3 py-2.5 text-left font-semibold">Metric</th>
+                  <template x-for="r in rows" :key="r.stage">
+                    <th class="px-3 py-2.5 font-semibold text-right whitespace-nowrap" x-text="STAGE_NAMES[r.stage] || r.stage"></th>
+                  </template>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                <template x-for="[key, label] in METRICS" :key="key">
+                  <tr class="hover:bg-gray-50">
+                    <td class="px-3 py-2 text-gray-600 font-medium" x-text="label"></td>
+                    <template x-for="r in rows" :key="r.stage">
+                      <td class="px-3 py-2 text-right text-lg font-semibold tabular-nums"
+                          :class="key === 'overbooking' && r.overbooking ? 'text-red-600' : 'text-gray-800'"
+                          :data-testid="'compare-' + r.stage + '-' + key" x-text="r[key]"></td>
+                    </template>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+            <p class="px-3 py-3 text-sm text-gray-500" x-show="!rows.length">Loading…</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const STAGES = [['stage1', 'Stage 1 – Naive'], ['stage2', 'Stage 2 – Atomic'], ['stage3', 'Stage 3 – Buffered']];
+    const STAGE_NAMES = Object.fromEntries(STAGES);
+    const NOTES = {
+      stage1: 'Reads the seat count, then writes in a separate step. Under concurrent requests a class takes more students than its capacity (Overbooking).',
+      stage2: 'Writes atomically straight to a provisioned table. A burst exceeds the table\'s write capacity and requests get throttled (Failed).',
+      stage3: 'Requests go into a queue and N workers write atomically: capacity holds and nothing fails, but students wait for the result.',
+    };
+    const LOAD_ERROR = 'Could not load the numbers';
+    const METRICS = [
+      ['students', 'Students', '#3c8dbc'],
+      ['registered', 'Registered', '#00a65a'],
+      ['rejected', 'Rejected', '#f39c12'],
+      ['failed', 'Failed', '#dd4b39'],
+      ['overbooking', 'Overbooking', '#dd4b39'],
+    ];
+
+    function lab() {
+      return {
+        stage: 'stage1', s: null, rows: [], busy: false, error: '', students: 1000, message: '',
+        init() {
+          this.load();
+          this.loadCompare();
+          setInterval(() => this.load(), 2000);
+          setInterval(() => this.loadCompare(), 5000);
+        },
+        pick(stage) {
+          this.stage = stage;
+          this.s = null;
+          this.load();
+        },
+        async load() {
+          const stage = this.stage;
+          try {
+            const s = await api('GET', '/lab/state?stage=' + stage);
+            if (stage === this.stage) this.s = s;
+            if (this.error === LOAD_ERROR) this.error = '';
+          } catch (e) {
+            this.error = LOAD_ERROR;
+          }
+        },
+        async loadCompare() {
+          try { this.rows = (await api('GET', '/lab/compare')).stages; } catch (e) {}
+        },
+        async simulate() {
+          this.busy = true;
+          this.error = this.message = '';
+          try {
+            const r = await api('POST', '/lab/simulate', { stage: this.stage, students: this.students });
+            this.message = `Started ${r.lambdas} Lambdas: ${r.students} simulated students click within 10 seconds`;
+            await this.load();
+            await this.loadCompare();
+          } catch (e) {
+            this.error = e.data?.message || 'Could not run the simulation';
+          }
+          this.busy = false;
+        },
+        async reset() {
+          this.busy = true;
+          try {
+            await api('POST', '/lab/reset', { stage: this.stage });
+            await this.load();
+            await this.loadCompare();
+          } catch (e) {
+            this.error = 'Could not reset';
+          }
+          this.busy = false;
+        },
+      };
+    }
+  </script>
+</body>
+</html>

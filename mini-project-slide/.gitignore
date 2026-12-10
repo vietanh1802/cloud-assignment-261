@@ -1,0 +1,9 @@
+# Root .gitignore blocks *.tex and *.pdf. Slide sources and images belong in git here.
+!*.tex
+!images/**/*.pdf
+!images/*.pdf
+
+build/
+build-redesign/
+slides.pdf
+project-preview-*.pdf

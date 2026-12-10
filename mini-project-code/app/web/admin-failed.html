@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Failed Requests – Course Registration</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/mybk.css">
+  <script src="config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body>
+  <main class="max-w-7xl mx-auto px-2 sm:px-4 py-4" x-data="failed()">
+    <section class="mybk-panel">
+      <div class="mybk-banner">
+        <span class="uppercase font-semibold tracking-wide">FAILED REQUESTS (DEAD-LETTER QUEUE)</span>
+      </div>
+
+      <div class="p-3 sm:p-4 space-y-3">
+        <div class="mybk-box p-4">
+          <div class="flex flex-wrap items-center gap-3 text-sm">
+            <span>
+              <span class="font-semibold text-[#3c8dbc] tabular-nums" data-testid="failed-count" x-text="items.length"></span>
+              requests in the DLQ
+            </span>
+            <button class="mybk-btn-primary px-3.5 py-1.5 rounded-sm text-sm font-medium"
+                    data-testid="failed-redrive" :disabled="busy || !items.length" @click="redrive()">Retry all</button>
+            <button class="mybk-btn-default px-3.5 py-1.5 rounded-sm text-sm font-medium"
+                    data-testid="failed-reload" :disabled="busy" @click="load()">Reload</button>
+            <span class="text-emerald-700 font-medium" data-testid="failed-moved"
+                  x-show="moved !== null" x-text="`Moved ${moved} requests back to the queue`"></span>
+          </div>
+          <p class="text-xs text-gray-500 mt-2">
+            A request that fails in the worker 5 times goes to the DLQ. Retrying does not create duplicate registrations.
+          </p>
+        </div>
+
+        <div class="mybk-box overflow-hidden" x-show="items.length">
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-[#f9f9f9] border-b border-gray-200 text-gray-700">
+                <tr>
+                  <th class="px-3 py-2.5 font-semibold">Request ID</th>
+                  <th class="px-3 py-2.5 font-semibold">Student ID</th>
+                  <th class="px-3 py-2.5 font-semibold">Class</th>
+                  <th class="px-3 py-2.5 font-semibold">Attempts</th>
+                  <th class="px-3 py-2.5 font-semibold">Sent at</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                <template x-for="it in items" :key="it.messageId">
+                  <tr class="hover:bg-gray-50" data-testid="failed-row" :data-request-id="it.requestId">
+                    <td class="px-3 py-2 font-mono text-xs text-gray-700" x-text="it.requestId || '—'"></td>
+                    <td class="px-3 py-2 font-medium text-gray-800" x-text="it.studentId || '—'"></td>
+                    <td class="px-3 py-2 font-semibold text-[#337ab7]" x-text="it.courseId || '—'"></td>
+                    <td class="px-3 py-2 tabular-nums" x-text="it.receiveCount"></td>
+                    <td class="px-3 py-2 whitespace-nowrap text-gray-600" x-text="new Date(it.sentAt).toLocaleString('en-GB')"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <p class="text-sm text-gray-500" x-show="!loaded">Loading…</p>
+        <p class="border border-gray-200 bg-gray-50/70 rounded-sm p-4 text-sm text-gray-500"
+           data-testid="failed-empty" x-show="loaded && !items.length">No failed requests.</p>
+        <p class="text-sm text-red-600" data-testid="failed-error" x-show="error" x-text="error"></p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function failed() {
+      return {
+        items: [], loaded: false, busy: false, moved: null, error: '',
+        init() { this.load(); },
+        async load() {
+          try {
+            this.items = (await api('GET', '/admin/failed')).failed;
+            this.error = '';
+          } catch (e) {
+            this.error = 'Could not load the list';
+          }
+          this.loaded = true;
+        },
+        async redrive() {
+          this.busy = true;
+          try {
+            this.moved = (await api('POST', '/admin/failed/redrive')).moved;
+            await this.load();
+          } catch (e) {
+            this.error = 'Could not retry the requests';
+          }
+          this.busy = false;
+        },
+      };
+    }
+  </script>
+</body>
+</html>

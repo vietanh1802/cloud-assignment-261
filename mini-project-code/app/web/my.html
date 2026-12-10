@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Course Registration Table – HCMUT Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/mybk.css">
+  <script src="config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/course-meta.js"></script>
+  <script src="js/layout.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body>
+  <main class="max-w-7xl mx-auto px-2 sm:px-4 py-4" x-data="mine()">
+    <!-- Image 2: COURSE REGISTRATION TABLE -->
+    <section class="mybk-panel">
+      <div class="mybk-banner flex flex-wrap items-center justify-between gap-2">
+        <span class="uppercase font-semibold tracking-wide">COURSE REGISTRATION TABLE</span>
+        <span class="text-xs font-normal text-white/90" x-show="loaded && list.length"
+              x-text="list.length + ' courses · ' + totalCredits() + ' credits'"></span>
+      </div>
+
+      <div class="p-3 sm:p-4">
+        <!-- Round Accordion Header matching Image 2 -->
+        <div class="border-b-2 border-[#3c8dbc] pb-2 mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-sm sm:text-base font-medium text-gray-800">
+            <span class="inline-flex items-center justify-center w-5 h-5 rounded-sm bg-gray-700 text-white text-xs font-bold">+</span>
+            <span x-text="'(' + roundInfo.code + ') ' + roundInfo.title"></span>
+          </div>
+          <a href="index.html" class="text-xs sm:text-sm mybk-link font-medium"
+             onclick="sessionStorage.setItem('selectedRound', window.ROUND_INFO.code)">
+            + Register / Adjust courses
+          </a>
+        </div>
+
+        <p class="text-sm text-red-600 mb-3 bg-red-50 border border-red-200 rounded px-3 py-2"
+           x-show="error" x-text="error" data-testid="my-error"></p>
+        <p class="text-sm text-gray-500 py-4" x-show="!loaded">Loading…</p>
+
+        <div class="border border-gray-200 rounded-sm bg-gray-50/70 p-6 text-center text-sm text-gray-600"
+             x-show="loaded && !list.length" data-testid="my-empty">
+          You have not registered for any class yet.
+        </div>
+
+        <!-- Detailed MyBK Course Cards (Image 2) -->
+        <div class="space-y-4" x-show="list.length">
+          <template x-for="(c, idx) in list" :key="c.courseId">
+            <article class="bg-white border border-gray-300 rounded-sm shadow-sm overflow-hidden" data-testid="my-row">
+              <!-- Gray top course bar -->
+              <div class="mybk-course-strip px-3 sm:px-4 py-2 flex flex-wrap items-center gap-2 text-sm">
+                <span class="w-8 font-medium text-gray-600 tabular-nums" x-text="idx + 1"></span>
+                <span class="font-semibold text-gray-800 mr-auto" x-text="c.courseId + ' - ' + (c.name || '')"></span>
+                <span class="font-medium text-gray-700 tabular-nums mr-3" x-text="meta(c).credits"></span>
+                <button type="button"
+                        class="px-2.5 py-1 rounded-sm border border-red-300 bg-white text-[#dd4b39] text-xs font-medium hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                        :disabled="busy === c.courseId"
+                        :data-testid="'cancel-' + c.courseId"
+                        @click="cancel(c)">Drop</button>
+              </div>
+
+              <!-- Section Info + Schedule Sub-table -->
+              <div class="p-3 sm:p-4 overflow-x-auto">
+                <table class="w-full text-xs sm:text-sm text-left border-collapse">
+                  <thead class="text-gray-700 border-b border-gray-200">
+                    <tr>
+                      <th class="pb-1.5 pr-3 font-semibold">Class Group</th>
+                      <th class="pb-1.5 pr-3 font-semibold whitespace-nowrap">Enrolled / Cap</th>
+                      <th class="pb-1.5 pr-3 font-semibold hidden sm:table-cell">Language</th>
+                      <th class="pb-1.5 pr-3 font-semibold hidden md:table-cell">Lecture Grp</th>
+                      <th class="pb-1.5 pr-3 font-semibold">Instructor</th>
+                      <th class="pb-1.5 pr-3 font-semibold hidden lg:table-cell">Lab/Tut Grp</th>
+                      <th class="pb-1.5 font-semibold hidden md:table-cell text-right">Lecture Cap</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr class="border-b border-gray-200">
+                      <td class="py-2 pr-3 font-medium text-gray-800" x-text="meta(c).group"></td>
+                      <td class="py-2 pr-3 tabular-nums text-gray-700" x-text="enrollmentText(c)"></td>
+                      <td class="py-2 pr-3 text-gray-700 hidden sm:table-cell" x-text="meta(c).language"></td>
+                      <td class="py-2 pr-3 text-gray-700 hidden md:table-cell" x-text="meta(c).lectureGroup"></td>
+                      <td class="py-2 pr-3 text-gray-700" x-text="c.instructor || 'TBA'"></td>
+                      <td class="py-2 pr-3 text-gray-400 hidden lg:table-cell">—</td>
+                      <td class="py-2 text-gray-700 hidden md:table-cell text-right tabular-nums" x-text="capacityText(c)"></td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <!-- Indented Schedule Sub-table (Image 2) -->
+                <div class="mt-2.5 sm:pl-10 overflow-x-auto">
+                  <table class="w-full text-xs text-left mybk-subtable">
+                    <thead>
+                      <tr>
+                        <th class="py-1 pr-4">Day</th>
+                        <th class="py-1 pr-4">Periods</th>
+                        <th class="py-1 pr-4">Room</th>
+                        <th class="py-1 pr-4">Campus</th>
+                        <th class="py-1 pr-4 hidden sm:table-cell">Lab/Tut</th>
+                        <th class="py-1 hidden md:table-cell">Weeks</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td class="py-2 pr-4 text-gray-700 whitespace-nowrap" x-text="meta(c).day"></td>
+                        <td class="py-2 pr-4 text-gray-700 font-mono whitespace-nowrap" x-text="meta(c).periodGrid"></td>
+                        <td class="py-2 pr-4 text-gray-700 whitespace-nowrap" x-text="meta(c).room"></td>
+                        <td class="py-2 pr-4 text-gray-700 tabular-nums" x-text="meta(c).campus"></td>
+                        <td class="py-2 pr-4 text-gray-400 hidden sm:table-cell">—</td>
+                        <td class="py-2 text-gray-600 font-mono whitespace-nowrap hidden md:table-cell" x-text="meta(c).weeks"></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </article>
+          </template>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function mine() {
+      return {
+        roundInfo: window.ROUND_INFO,
+        list: [],
+        catalogMap: {},
+        loaded: false,
+        busy: '',
+        error: '',
+
+        async init() {
+          await this.load();
+        },
+
+        meta(c) {
+          return window.courseMeta(c);
+        },
+
+        totalCredits() {
+          return this.list.reduce((sum, r) => sum + parseFloat(this.meta(r).credits), 0).toFixed(1);
+        },
+
+        enrollmentText(c) {
+          const info = this.catalogMap[c.courseId];
+          return info ? `${info.enrolled}/${info.capacity}` : '—';
+        },
+
+        capacityText(c) {
+          const info = this.catalogMap[c.courseId];
+          return info ? info.capacity : '—';
+        },
+
+        async load() {
+          try {
+            const [regRes, catRes] = await Promise.all([
+              api('GET', '/me/registrations'),
+              api('GET', '/courses').catch(() => ({ courses: [] })),
+            ]);
+            this.list = regRes.registrations;
+            this.catalogMap = Object.fromEntries((catRes.courses || []).map(c => [c.courseId, c]));
+            this.error = '';
+          } catch (e) {
+            this.error = 'Could not load your classes';
+          }
+          this.loaded = true;
+        },
+
+        async cancel(c) {
+          this.busy = c.courseId;
+          try {
+            await api('DELETE', '/me/registrations/' + c.courseId);
+          } catch (e) {
+            this.error = e.status === 404
+              ? 'You are not registered for ' + c.courseId
+              : 'Could not drop the class, try again';
+          }
+          this.busy = '';
+          await this.load();
+        },
+      };
+    }
+  </script>
+</body>
+</html>

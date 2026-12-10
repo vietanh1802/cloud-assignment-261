@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Registration Round – Course Registration</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/mybk.css">
+  <script src="config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/course-meta.js"></script>
+  <script src="js/layout.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body>
+  <main class="max-w-7xl mx-auto px-2 sm:px-4 py-4" x-data="round()">
+    <section class="mybk-panel">
+      <div class="mybk-banner flex items-center justify-between">
+        <span class="uppercase font-semibold tracking-wide">REGISTRATION ROUND CONTROL</span>
+        <span class="text-xs text-white/85" x-text="roundInfo.code"></span>
+      </div>
+      <div class="p-4">
+        <div class="mybk-box max-w-lg">
+          <div class="mybk-box-header" x-text="'(' + roundInfo.code + ') ' + roundInfo.shortTitle"></div>
+          <div class="p-4 text-sm">
+            <dl class="grid grid-cols-[8rem_1fr] gap-y-3 mb-5 items-center">
+              <dt class="text-gray-500">Status</dt>
+              <dd>
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-sm font-semibold text-xs"
+                      :class="r.status === 'open' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-amber-100 text-amber-800 border border-amber-200'"
+                      data-testid="round-status" x-text="label()"></span>
+              </dd>
+              <dt class="text-gray-500">Opened at</dt>
+              <dd class="tabular-nums text-gray-800" data-testid="round-opened-at"
+                  x-text="r.openedAt ? new Date(r.openedAt).toLocaleString('en-GB') : '—'"></dd>
+            </dl>
+            <div class="flex flex-wrap gap-2">
+              <button class="mybk-btn-primary px-4 py-1.5 rounded-sm text-sm font-medium"
+                      data-testid="round-open" :disabled="busy || r.status === 'open'" @click="set('open')">Open round</button>
+              <button class="mybk-btn-default px-4 py-1.5 rounded-sm text-sm font-medium"
+                      data-testid="round-close" :disabled="busy || r.status !== 'open'" @click="set('closed')">Close round</button>
+            </div>
+            <p class="text-xs text-gray-500 mt-3">Closing takes effect within 5 seconds.</p>
+            <p class="text-red-600 mt-2 text-xs" x-show="error" x-text="error"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function round() {
+      return {
+        roundInfo: window.ROUND_INFO,
+        r: {}, busy: false, error: '',
+        async init() {
+          try { this.r = await api('GET', '/admin/round'); } catch (e) { this.error = 'Could not load the round status'; }
+        },
+        label() {
+          if (!this.r.status) return this.error ? '—' : 'Loading…';
+          return this.r.status === 'open' ? 'Open' : this.r.openedAt ? 'Closed' : 'Not opened yet';
+        },
+        async set(status) {
+          this.busy = true;
+          try {
+            this.r = await api('PUT', '/admin/round', { status });
+            this.error = '';
+          } catch (e) {
+            this.error = 'Could not change the round status';
+          }
+          this.busy = false;
+        },
+      };
+    }
+  </script>
+</body>
+</html>

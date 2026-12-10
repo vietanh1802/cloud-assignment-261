@@ -1,0 +1,58 @@
+% Backup: detail for questions. Not presented unless asked.
+\section{Backup}
+
+\begin{frame}
+\frametitle{Backup: Failed Requests by Load}
+\centering
+\includegraphics[width=0.8\linewidth,height=0.66\textheight,keepaspectratio]{images/results/errors.pdf}\par
+\small v1, v2, v3 in the chart are Stage 1, 2, 3.
+\vfill\datasource
+\end{frame}
+
+\begin{frame}
+\frametitle{Backup: Why Stage 2 Collapses at 10k}
+\begin{enumerate}\setlength{\itemsep}{8pt}
+\item DynamoDB throttled \textbf{15,925} writes.
+\item The SDK retried, so each Lambda ran \textbf{1.56 s} on average instead of about 50 ms.
+\item Slow Lambdas piled up to the \textbf{1,000 concurrent} limit; \textbf{4,220} requests were throttled at Lambda.
+\item Of 11,014 requests, \textbf{6,789} returned 5xx.
+\end{enumerate}
+\vfill\datasource
+\end{frame}
+
+\begin{frame}
+\frametitle{Backup: Capacity Mode and Cost (5k Students)}
+\small\centering
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& \multicolumn{2}{c}{Stage 2} & \multicolumn{2}{c}{Stage 3 ($N{=}5$)}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+& provisioned & on-demand & provisioned & on-demand\\
+\midrule
+HTTP 5xx & 4.45\% & \color{Good}\textbf{0\%} & 0\% & 0\%\\
+DynamoDB throttle events & 2,610 & 0 & 478 & 0\\
+Time to result, p95 & 966 ms & 823 ms & 103 s & \color{Good}\textbf{53 s}\\
+Cost per 10,000 registrations & \$0.026 & \$0.046 & \$0.247 & \$0.240\\
+\bottomrule
+\end{tabular}\par\bigskip
+On-demand fixes Stage 2 at 5k because the table scales too. The queue is still the safety net when a layer cannot.
+\vfill\datasource
+\end{frame}
+
+\begin{frame}
+\frametitle{Backup: Demo Lab Run (Illustration)}
+\centering\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+5,000 simulated students & Stage 1 & Stage 2 & Stage 3\\
+\midrule
+Registered (real records) & 2,060 & 1,000 & 1,000\\
+Rejected (class full) & 2,940 & 3,580 & 4,000\\
+Failed & 0 & \color{Bad}\textbf{420} & 0\\
+Overbooking & \color{Bad}\textbf{1,060} & 0 & 0\\
+All results known after & 13.5 s & 18.8 s & 81 s\\
+\bottomrule
+\end{tabular}\par\bigskip
+Stage 3 queue peaked at 4,905 messages after 14 s and was empty after 81 s.
+\vfill{\fontsize{7}{8.5}\selectfont\color{gray}Demo Lab button on the final deployment, 3 Dec 2026: 20 Lambdas simulate students, about 10\% double-click. An illustration, not a measurement.\par}
+\end{frame}

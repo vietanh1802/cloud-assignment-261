@@ -1,0 +1,43 @@
+% Act 1: the burst and the two rules every design is judged by.
+\section{The Burst}
+
+\begin{frame}
+\frametitle{Registration Opens}
+\begin{columns}[c]
+\begin{column}{0.44\textwidth}
+{\Large\textbf{10,000 students.}}\par\smallskip
+{\Large\textbf{10 seconds.}}\par\bigskip
+Then almost no traffic\\for the rest of the term.\par\bigskip\bigskip
+{\color{BKTemplate}\large Can't the cloud just\\add more servers?}
+\end{column}
+\begin{column}{0.54\textwidth}
+\centering
+\begin{tikzpicture}[x=0.85cm,y=1cm]
+  \draw[->,gray] (0,0) -- (6.4,0) node[below left,note] {time};
+  \draw[->,gray] (0,0) -- (0,3.6) node[above,note] {clicks per second};
+  \fill[Bad!12] (1.6,0) -- (1.75,3.1) -- (2.55,3.1) -- (2.7,0) -- cycle;
+  \draw[very thick,Bad] (0,0.08) -- (1.6,0.08) -- (1.75,3.1) -- (2.55,3.1) -- (2.7,0.15) -- (6.2,0.08);
+  \draw[<->,gray] (1.6,-0.35) -- (2.7,-0.35) node[midway,below,note] {10 s};
+  \node[note,anchor=west] at (3.0,1.6) {round opens:\\everyone clicks\\at once};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\note{Claim: the whole term's load arrives in ten seconds. Why here: this burst is the enemy in every slide that follows. The question at the end is the one the talk answers.}
+\end{frame}
+
+\begin{frame}
+\frametitle{What Must Never Happen}
+\centering
+\begin{tikzpicture}
+  \node[bad,minimum width=5.6cm,minimum height=3.2cm] (crash) at (0,0) {};
+  \node[font=\Large\bfseries,text=Bad] at (0,0.85) {Crash};
+  \node[align=center,font=\small] at (0,-0.35) {The student gets an error\\and does not know\\if they have a seat.};
+  \node[bad,minimum width=5.6cm,minimum height=3.2cm] (wrong) at (6.6,0) {};
+  \node[font=\Large\bfseries,text=Bad] at (6.6,0.85) {Wrong};
+  \node[align=center,font=\small] at (6.6,-0.35) {51 students end up\\in a 50-seat class.};
+  \node[note] at (0,-2.0) {we call this \textbf{Failed}};
+  \node[note] at (6.6,-2.0) {we call this \textbf{Overbooking}};
+\end{tikzpicture}
+\takeaway{Two rules. Every design in this talk is judged against both.}
+\note{Claim: a registration system can fail by breaking or by lying. Why here: these two rules become the scoreboard at the end. Overbooking is worse than an error because it looks like success.}
+\end{frame}

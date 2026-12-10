@@ -1,4 +1,0 @@
-fields @timestamp, requestId, error_type, message
-| filter status = "error"
-| sort @timestamp desc
-| limit 20

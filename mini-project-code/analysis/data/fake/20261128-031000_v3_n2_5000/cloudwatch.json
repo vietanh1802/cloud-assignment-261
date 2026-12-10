@@ -1,0 +1,50 @@
+{
+  "source": "fake",
+  "lambda": {
+    "receiver": {
+      "invocations": 5552,
+      "errors": 0,
+      "throttles": 0,
+      "avgDurationMs": 15,
+      "memoryMb": 256
+    },
+    "worker": {
+      "invocations": 5612,
+      "errors": 0,
+      "throttles": 0,
+      "avgDurationMs": 25.0,
+      "memoryMb": 256
+    },
+    "status": {
+      "invocations": 150844,
+      "errors": 0,
+      "throttles": 0,
+      "avgDurationMs": 8,
+      "memoryMb": 256
+    }
+  },
+  "sqs": {
+    "sent": 5552,
+    "received": 5612,
+    "deleted": 5612,
+    "emptyReceives": 60,
+    "maxVisible": 4753,
+    "dlqVisible": 0
+  },
+  "dynamodb": {
+    "consumedWcu": 28060.0,
+    "consumedRcu": 75422.0,
+    "writeThrottleEvents": 0,
+    "readThrottleEvents": 0
+  },
+  "apigw": {
+    "count": 156397,
+    "5xx": 0,
+    "4xx": 0,
+    "latencyP95Ms": 44.221377305389055
+  },
+  "window": {
+    "start": "2026-11-28T03:10:00+00:00",
+    "end": "2026-11-28T03:11:14.400462+00:00"
+  }
+}

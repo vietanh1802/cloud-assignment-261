@@ -1,0 +1,40 @@
+% Act 4: name the three problems only now, as lessons the audience has just watched happen.
+\section{Lessons}
+
+\begin{frame}
+\frametitle{Three Lessons}
+\begin{enumerate}\setlength{\itemsep}{14pt}
+\item \textbf{Serverless scales compute, not everything behind it.}\\
+{\small\color{gray!70!black}Attempt 1 added Lambdas in seconds; the table stayed at 25 writes/s.}
+\item \textbf{Correctness needs one atomic step.}\\
+{\small\color{gray!70!black}Read-then-write overbooked 6,662 seats. A conditional write overbooked none.}
+\item \textbf{A queue trades waiting for survival.}\\
+{\small\color{gray!70!black}Stage 3 kept errors at $\le$0.01\%, and students waited minutes for the result.}
+\end{enumerate}
+\takeaway{Elastic is not a feature you switch on. It is a design: protect the slow layer, and make every write safe to run in parallel.}
+\note{Claim: the three problems, now stated as rules that apply to any elastic app. Why here: the audience saw each one happen, so the names stick.}
+\end{frame}
+
+\begin{frame}
+\frametitle{What's Next}
+\begin{itemize}\setlength{\itemsep}{12pt}
+\item \textbf{Push results instead of polling.}\\
+{\small\color{gray!70!black}61\% of Stage 3's cost is students asking ``done yet?''. WebSocket would cut it.}
+\item \textbf{Shorten the long tail.}\\
+{\small\color{gray!70!black}A shorter visibility timeout retries a stuck message sooner than 180 s.}
+\item \textbf{Let the table scale too.}\\
+{\small\color{gray!70!black}On-demand capacity removed Stage 2's errors at 5k students; the queue still protects any layer that cannot.}
+\end{itemize}
+\note{Claim: the weak points are known and each has a concrete next step. Evidence: polling share of cost, visibility timeout 180 s, on-demand result at 5k. Why here: ends on direction, not on a list of problems.}
+\end{frame}
+
+\begin{frame}
+\frametitle{Q\&A}
+\centering
+\vspace{0.5cm}
+{\LARGE Thank you}\par\bigskip
+{\Large Questions?}\par\bigskip\bigskip
+\textbf{\DeckTitle}\par\smallskip
+\url{https://github.com/vietanh1802/cloud-assignment-261}\par\bigskip
+{\small \NameVietAnh{} \quad \NameKhoa{} \quad \NameNam{}}
+\end{frame}

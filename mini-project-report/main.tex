@@ -1,0 +1,129 @@
+% Final report, CO3141 mini-project. Compile with XeLaTeX (see build.ps1 or README of this branch).
+\documentclass[a4paper,12pt]{article}
+\usepackage[a4paper, margin=1in]{geometry}
+\usepackage{fontspec}
+\setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setmonofont{texgyrecursor}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\usepackage{amsmath}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage[table]{xcolor}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{hyperref}
+
+% ---------------------- REPORT INFORMATION ----------------------
+\newcommand{\coursename}{Cloud Computing (CO3141)}
+\newcommand{\reporttype}{Mini-project Report}
+\newcommand{\projecttitle}{Designing an Elastic Course Registration System on AWS}
+\newcommand{\instructor}{Thoai Nam}
+\newcommand{\classname}{CC01}
+
+% \todo{...} marks a fact still missing (printed red). None may remain at submission: grep -n "todo" main.tex chapters/*.tex
+% \shot{name}{caption}: screenshot figures/shots/<name>.png as a figure; a grey frame stands in until it exists.
+\newcommand{\todo}[1]{{\color{red}\textbf{[TODO: #1]}}}
+\newcommand{\shot}[2]{\begin{figure}[H]\centering
+\IfFileExists{figures/shots/#1.png}{\includegraphics[width=0.92\linewidth,height=0.34\textheight,keepaspectratio]{figures/shots/#1.png}}%
+{\fbox{\parbox[c][3.5cm][c]{0.9\linewidth}{\centering\color{gray}#1}}}
+\caption{#2}\label{fig:#1}\end{figure}}
+\newcommand{\prework}{\par{\footnotesize\color{gray}Source: 17 runs on AWS us-east-1, 30 Nov 2026, k6 on EC2 in the same region, 20 courses $\times$ 50 seats, students arrive within 10 s, 10\% double-click, DynamoDB 25 WCU / 25 RCU unless stated, one run per configuration.}\par}
+
+\hypersetup{urlcolor=blue,linkcolor=black,citecolor=black,colorlinks=true}
+\captionsetup[table]{name=Table}
+\captionsetup[figure]{name=Figure}
+\numberwithin{figure}{section}
+\numberwithin{table}{section}
+\renewcommand{\arraystretch}{1.25}
+
+\pagestyle{fancy}
+\fancyhead{}
+\fancyhead[L]{
+ \begin{tabular}{rl}
+    \begin{picture}(25,15)(0,0)
+    \put(0,-8){\includegraphics[width=8mm, height=8mm]{images/hcmut-small.png}}
+    \end{picture} &
+    \begin{tabular}{l}
+        \textbf{\ttfamily Ho Chi Minh City University Of Technology}\\
+        \textbf{\ttfamily Faculty Of Computer Science and Engineering}
+    \end{tabular}
+ \end{tabular}
+}
+\fancyfoot{}
+\fancyfoot[L]{\scriptsize \ttfamily \coursename}
+\fancyfoot[R]{\scriptsize \ttfamily Page \thepage/\pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.3pt}
+\renewcommand{\footrulewidth}{0.3pt}
+\setlength{\headheight}{36pt}
+
+\begin{document}
+
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{center}
+    VIETNAM NATIONAL UNIVERSITY HO CHI MINH CITY\\
+    HO CHI MINH CITY UNIVERSITY OF TECHNOLOGY\\
+    FACULTY OF COMPUTER SCIENCE AND ENGINEERING\\
+    $\ast\ast\ast\ast\ast\ast$\\
+    \vspace{10pt}
+    \includegraphics[width=10cm]{images/hcmut.png}\\
+    \vspace{10pt}
+\end{center}
+\begin{center}
+\begin{tabular}{c}
+\multicolumn{1}{l}{\textbf{\Large \coursename}}\\
+~~\\
+\hline
+\\
+\multicolumn{1}{l}{\textbf{\Large \reporttype}}\\
+\\
+\textbf{\textit{\Large \projecttitle}}\\
+~~\\
+\hline
+\end{tabular}
+\end{center}
+\vspace{0.3cm}
+\renewcommand{\arraystretch}{1.5}
+\begin{table}[h]
+\centering
+    \begin{tabular}{rl}
+    \hspace{3cm}
+    \textbf{Instructor}: & \instructor \\
+    \textbf{Class}:      & \classname \\
+    \textbf{Group}:      & S3curity \\
+    \textbf{Students}:   & Vũ Đức Việt Anh (2352074) \\ % kiểm tra lại dấu tên Việt Anh
+                         & Trần Đăng Khoa (2352590) \\
+                         & Nguyễn Hoài Nam (2352776)
+    \end{tabular}
+\end{table}
+\vspace{10pt}
+\begin{center}
+    \textit{Ho Chi Minh City, December 2026}
+\end{center}
+\end{titlepage}
+
+\renewcommand{\arraystretch}{1.25}
+\setcounter{tocdepth}{2}
+\tableofcontents
+\newpage
+
+\input{chapters/01-introduction}
+\input{chapters/02-background}
+\input{chapters/03-requirements}
+\input{chapters/04-architecture}
+\input{chapters/05-design}
+\input{chapters/06-implementation}
+\input{chapters/07-evaluation}
+\input{chapters/08-discussion}
+\input{chapters/09-conclusion}
+
+\appendix
+\input{chapters/A-deployment}
+\input{chapters/B-contribution}
+
+\end{document}

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monitor – Course Registration</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/mybk.css">
+  <script src="config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body>
+  <main class="max-w-7xl mx-auto px-2 sm:px-4 py-4" x-data="monitor()">
+    <section class="mybk-panel">
+      <div class="mybk-banner flex flex-wrap items-center justify-between gap-2">
+        <span class="uppercase font-semibold tracking-wide">LIVE MONITOR – STAGE 3</span>
+        <a class="text-xs px-2.5 py-1 rounded border border-white/40 text-white hover:bg-white/15 transition-colors"
+           target="_blank" data-testid="monitor-dashboard" :href="m.dashboardUrl">
+          CloudWatch dashboard ↗
+        </a>
+      </div>
+
+      <div class="p-3 sm:p-4 space-y-4">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-sm">
+          <template x-for="[key, label, accent] in tiles" :key="key">
+            <div class="bg-white border border-gray-200 rounded-sm p-3 shadow-sm border-t-[3px]"
+                 :style="'border-top-color:' + (key === 'overbooking' && m.overbooking > 0 ? '#dd4b39' : accent)">
+              <div class="text-xs text-gray-500 font-medium" x-text="label"></div>
+              <div class="text-2xl font-semibold tabular-nums mt-1"
+                   :data-testid="'monitor-' + key"
+                   x-text="show(key)"
+                   :class="key === 'overbooking' && m.overbooking > 0 ? 'text-red-600' : 'text-gray-800'"></div>
+            </div>
+          </template>
+        </div>
+
+        <div class="mybk-box">
+          <div class="mybk-box-header flex items-center justify-between">
+            <span>Registrations per class</span>
+            <span class="text-xs font-normal text-gray-500">Auto-refreshes every 2s</span>
+          </div>
+          <div class="p-4 text-sm">
+            <template x-for="c in m.courses || []" :key="c.courseId">
+              <div class="grid grid-cols-[3rem_1fr_4.5rem] sm:grid-cols-[3.5rem_15rem_1fr_4.5rem] gap-2.5 items-center py-1.5 border-b border-gray-100 last:border-b-0"
+                   data-testid="monitor-row">
+                <span class="font-semibold text-[#337ab7]" x-text="c.courseId"></span>
+                <span class="hidden sm:block truncate text-gray-700" x-text="c.name"></span>
+                <div class="h-2.5 rounded-sm bg-gray-100 overflow-hidden">
+                  <div class="h-2.5 transition-all duration-300"
+                       :class="c.registered > c.capacity ? 'bg-[#dd4b39]' : 'bg-[#3c8dbc]'"
+                       :style="`width: ${Math.min(100, 100 * c.registered / c.capacity)}%`"></div>
+                </div>
+                <span class="text-right tabular-nums text-xs font-medium text-gray-700"
+                      :data-testid="'fill-' + c.courseId" x-text="`${c.registered}/${c.capacity}`"></span>
+              </div>
+            </template>
+            <p class="text-gray-500 py-2" x-show="!m.courses && !error">Loading…</p>
+            <p class="text-red-600 py-2" x-show="error" x-text="error"></p>
+          </div>
+        </div>
+        <p class="text-xs text-gray-500">Updates every 2 seconds. Seat counts come from the actual registration records.</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function monitor() {
+      return {
+        m: {}, error: '',
+        tiles: [
+          ['queue', 'Queue', '#00c0ef'],
+          ['eta', 'Time to clear queue', '#3c8dbc'],
+          ['registered', 'Registered', '#00a65a'],
+          ['rejected', 'Rejected', '#f39c12'],
+          ['failed', 'Failed', '#dd4b39'],
+          ['overbooking', 'Overbooking', '#dd4b39'],
+        ],
+        init() { this.load(); setInterval(() => this.load(), 2000); },
+        async load() {
+          try { this.m = await api('GET', '/admin/monitor'); this.error = ''; }
+          catch (e) { this.error = 'Could not load the numbers'; }
+        },
+        show(key) {
+          const v = this.m[key];
+          if (v === undefined || v === null) return '—';
+          return key === 'eta' ? `${Math.ceil(v)} s` : v;
+        },
+      };
+    }
+  </script>
+</body>
+</html>

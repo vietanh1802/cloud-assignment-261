@@ -1,0 +1,31 @@
+\section{Background}
+\label{sec:background}
+
+This section recalls only the ideas from the course that the rest of the report depends on.
+
+\subsection{Elasticity and scalability}
+\textbf{Scalability} is the ability of a system to handle more load when it is given more resources. \textbf{Elasticity} goes one step further: the system adds and removes those resources by itself, following the load, and the owner pays only for what is in use. Scaling out means adding more copies of a component; scaling in means removing them. A registration system needs elasticity rather than plain scalability, because its load is not just high but extremely uneven: a few seconds of peak and long periods of nothing. A system sized for the peak would sit idle, and be paid for, almost all term.
+
+\subsection{Serverless services used}
+All components are managed AWS services. What matters for this project is how each of them scales.
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{API Gateway (HTTP API)} receives every request from the browser, checks the sign-in token and forwards the request to a Lambda function. It scales without configuration.
+\item \textbf{Lambda} runs one copy of a function per concurrent request and starts new copies within seconds. The number of copies running at once is capped by the account's concurrency limit (1,000 by default).
+\item \textbf{SQS} is a message queue. Messages are delivered \emph{at least once}, so a consumer may see the same message twice. A message being processed is hidden for a \emph{visibility timeout}; if it is not deleted in time it becomes visible again and is retried. After a set number of failed attempts it moves to a \emph{dead-letter queue} (DLQ).
+\item \textbf{DynamoDB} is a key-value database. In \emph{provisioned} mode a table has a fixed number of reads and writes per second, and requests above that rate are \emph{throttled}; in \emph{on-demand} mode the capacity follows the traffic. A \emph{conditional write} succeeds only if a condition on the item holds, and \texttt{TransactWriteItems} applies several conditional writes all together or not at all.
+\item \textbf{S3 and CloudFront} serve the static web pages. \textbf{Cognito} signs users in and issues tokens. \textbf{CloudWatch} collects metrics for the dashboard. \textbf{AWS CDK} describes all of the above as Python code.
+\end{itemize}
+
+\subsection{Limits of elasticity}
+Elastic services do not all react equally fast. Lambda can go from zero to hundreds of copies in a few seconds, but a provisioned DynamoDB table, or any existing system with fixed capacity behind the application, stays at the rate it was given. Figure~\ref{fig:elastic-layers} contrasts the two. When an elastic layer sits in front of a non-elastic one, the elastic layer does not absorb the burst; it delivers the full burst to the slower layer, faster than before.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/05-elastic-layers.pdf}
+\caption{Elastic and non-elastic layers. Capacity that follows the load (left), a queue at the boundary (middle), and fixed capacity that throttles when the load exceeds it (right).}
+\label{fig:elastic-layers}
+\end{figure}
+
+\subsection{Queue-based load leveling}
+The standard way to protect a slow layer is to put a queue in front of it. The front end accepts each request immediately and stores it in the queue; a limited number of consumers take requests out of the queue at a rate the slow layer can sustain. The burst is not removed, it is spread over time: a spike of ten seconds becomes a steady stream of a minute or two. The price is that the client no longer gets its final answer at once. It is told that the request was \emph{accepted}, and has to come back later for the result.

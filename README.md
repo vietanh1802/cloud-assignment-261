@@ -8,13 +8,13 @@ Group repository for the **mini-project** and the **seminar** of CO3141 Cloud Co
 | Khoa | [@Tehma123](https://github.com/Tehma123) |
 | Nam | [@R1kk4-213](https://github.com/R1kk4-213) |
 
-> **Status:** planning phase. We are currently smoke-testing the AWS services we need, in two regions (`us-east-1` and `ap-southeast-1`). Tasks are tracked in [GitHub Projects](https://github.com/users/vietanh1802/projects/2).
+> **Status:** the mini-project app is complete and deploys with one command (`cdk deploy --all`). How to deploy, sign in, run the Demo Lab, load test and run the tests: [mini-project-code/README.md](mini-project-code/README.md). The seminar slides, demo runbook and source attributions are in [seminar-slide/](seminar-slide/README.md).
 
 ---
 
 ## Mini-project: A course registration system that survives "everyone clicks at once"
 
-When registration opens, thousands of students hit the system in the same few seconds. We will build the same registration service in **three versions**, from naive to cloud-native. Then we will replay a simulated "registration opens" load spike and use measured data to show which version stays up and never overbooks a class.
+When registration opens, thousands of students hit the system in the same few seconds. We built the same registration service in **three stages**, from naive to cloud-native, inside one web app: a student site, an admin site for the registrar's office, and a **Demo Lab** page that fires a simulated "registration opens" burst at any stage and shows the result live. Measurements for the report come from k6 runs.
 
 ### Questions we want to answer
 1. When thousands of requests arrive at the same time, which architecture returns the fewest errors?
@@ -24,23 +24,27 @@ When registration opens, thousands of students hit the system in the same few se
 ### Architecture
 
 ```
-Browser ──► CloudFront + S3 (static web UI)
-        └─► API Gateway ──► Lambda "receiver" ──► SQS ──► Lambda "worker" (max N concurrent) ──► DynamoDB
-                                 └── (versions 1 & 2: write directly) ─────────────────────────► DynamoDB
-
-k6 on EC2 (same region) ──► load test against API Gateway
-CloudWatch: queue depth, errors, throttling, latency
+Browser ──► CloudFront + S3 (static pages, Alpine.js, Tailwind)
+        ├─► Cognito Hosted UI (sign-in; 3 demo students + 1 admin)
+        └─► API Gateway HTTP API (JWT authorizer)
+              ├─ student routes ──► Lambda receiver ──► SQS ──► Lambda worker (max N concurrent) ──► DynamoDB
+              │                                          └─► DLQ ──► admin "retry" page
+              ├─ admin routes   ──► round, monitor, courses, failed requests
+              ├─ Demo Lab       ──► 20 "virtual student" Lambdas ──► test routes of stage 1 / 2 / 3
+              └─ test routes (secret header) ──► stage 1 (read-then-write) / stage 2 (atomic) / stage 3
+k6 (Docker or local) ──► test routes;  seed.py / verify.py read DynamoDB directly
+CloudWatch dashboard: Lambda concurrency, queue depth, DynamoDB throttling, errors
 ```
 
-**AWS services:** API Gateway, Lambda, SQS, DynamoDB, S3, CloudFront, CloudWatch. We also use EC2 to run the load generator.
+**AWS services:** API Gateway, Lambda, SQS, DynamoDB, S3, CloudFront, Cognito, Secrets Manager, CloudWatch. All of it is one AWS CDK (Python) app: `cdk deploy --all` builds it and `cdk destroy --all` removes it.
 
-### Three versions
+### Three stages
 
-| Version | How it works | What it should show |
+| Stage | How it works | What it should show |
 |---|---|---|
-| **1 – Naive** | Lambda reads the remaining seats, then writes if a seat is free. | A race condition: two students can take the last seat, so the class is overbooked. |
-| **2 – Atomic write, no queue** | DynamoDB conditional writes. | No overbooking, but under a burst the provisioned table gets throttled and requests fail. |
-| **3 – Queue + atomic write** | Requests go into SQS, and a worker with limited concurrency processes them (*queue-based load leveling*). | No overbooking and no lost requests. Results arrive a bit later. |
+| **Stage 1 – Naive** | Lambda reads the remaining seats, then writes if a seat is free. | A race condition: two students can take the last seat, so the class is overbooked. |
+| **Stage 2 – Atomic** | DynamoDB conditional writes. | No overbooking, but under a burst the provisioned table gets throttled and requests fail. |
+| **Stage 3 – Buffered** | Requests go into SQS, and a worker with limited concurrency processes them (*queue-based load leveling*). | No overbooking and no lost requests. Results arrive a bit later. |
 
 ### Key technical decisions
 - **Atomic writes.** The worker uses a DynamoDB transaction with two operations. Either both succeed or neither does:
@@ -49,7 +53,7 @@ CloudWatch: queue depth, errors, throttling, latency
 - **Idempotency.** SQS delivers *at least once*, so the same message can arrive twice. Every request carries a client-generated `requestId`, and the result is written conditionally on that `requestId`, so retries never create duplicate registrations.
 - **Throttle knob.** We set the maximum concurrency of the SQS event source to N = 2, 5 or 10. This lets us study the trade-off between throughput and pressure on DynamoDB.
 - **Partial batch failures.** With `ReportBatchItemFailures`, only the failed messages are retried. A dead-letter queue catches messages that keep failing.
-- **Async result delivery.** Version 3 immediately returns "processing" together with the `requestId`. The browser then polls the status endpoint until a result is ready.
+- **Async result delivery.** Stage 3 immediately returns "processing" together with the `requestId`. The browser then polls the status endpoint until a result is ready.
 
 ### Experiment plan
 - **Baseline scenario:** 20 classes × 50 seats (1,000 seats in total), and 5,000 virtual students clicking within 10 seconds.
@@ -69,16 +73,13 @@ CloudWatch: queue depth, errors, throttling, latency
   - DynamoDB capacity mode (provisioned or on-demand).
 
 ### Scope
-- **Required:**
-  - list classes and remaining seats, register, view the result;
-  - all three versions;
-  - infrastructure as code (AWS CDK);
-  - load-test scripts;
-  - an analysis notebook.
-- **Stretch goals:**
-  - Cognito sign-in;
-  - a waitlist when a class is full;
-  - WebSocket push instead of polling.
+- **Done:**
+  - student pages: sign in (Cognito), class list with live seats, register, status, my classes, cancel;
+  - admin pages: open/close the round, live monitor, edit capacity, add classes, CSV export, retry failed requests;
+  - Demo Lab: all three stages side by side, simulated burst up to 5,000 students, live numbers, comparison table;
+  - infrastructure as code (AWS CDK), CloudWatch dashboard;
+  - k6, seed and verify scripts; one test suite (API + Playwright) that runs locally and against the deployed app.
+- **Not done (future work):** a waitlist when a class is full, WebSocket push instead of polling, per-user rate limits.
 
 ---
 
@@ -100,15 +101,14 @@ CloudWatch: queue depth, errors, throttling, latency
    - what the free tier covers;
    - the three usual reasons costs blow up: verbose logs, high-cardinality metrics, and no log retention period.
 
-### Live demo
-1. A Python Lambda function that calls DynamoDB. It has two switches set through environment variables: a random error rate and an artificial latency.
-2. Attach the ADOT Lambda layer and enable active tracing. This gives automatic instrumentation with no code changes.
-3. A CloudWatch dashboard for invocations, errors and latency, with log retention set to 3–7 days.
-4. A CloudWatch alarm that sends an email through SNS when errors cross a threshold.
-5. Turn on the error switch and measure **MTTD**: the time from when the fault starts to when the alert email arrives.
-6. Turn on the latency switch and use **X-Ray** to show exactly which step is slow.
-7. Use **Logs Insights** to query the failed requests.
-8. **No vendor lock-in:** run the same code locally and send traces to **Jaeger** by changing only the exporter configuration.
+### Live demo (PetAdoptions on AWS)
+The seminar demo uses the official AWS sample microservices application **PetAdoptions** from [aws-samples/one-observability-demo](https://github.com/aws-samples/one-observability-demo) (revision `0ec6e5f`) as the target system under observation — see [seminar-slide/SOURCES.md](seminar-slide/SOURCES.md) and [seminar-slide/DEMO_RUNBOOK.md](seminar-slide/DEMO_RUNBOOK.md) for full attribution and step-by-step commands.
+
+On top of the deployed sample, the team configured the observability workflow and ran a live payment incident investigation:
+1. **Configure SLO & alerting (team setup):** create a 99% availability SLO (1-hour rolling window) on `payforadoption-api-go` (`POST /api/completeadoption`) in CloudWatch Application Signals, wired to a burn-rate alarm and SNS email notification.
+2. **Trigger the incident:** enable the built-in payment error mode via SSM Parameter Store (`aws ssm put-parameter --name /petstore/errormode1 --type String --value true --overwrite`) without modifying code or redeploying.
+3. **Investigate across all signals:** Detect via **SLO burn-rate alarm** → Locate the degraded operation in **Application Signals metrics** (plus Aurora `DatabaseConnections`) → Isolate a failing request in **X-Ray traces** → Explain the degradation path in **CloudWatch Logs Insights** using the `trace_id` → Identify who changed `/petstore/errormode1` in **AWS CloudTrail**.
+4. **Recover & verify:** flip `/petstore/errormode1` back to `false` and verify faults, latency and SLO burn rate return to baseline.
 
 ---
 
@@ -122,18 +122,15 @@ CloudWatch: queue depth, errors, throttling, latency
 
 ## Repository layout
 
-This repository holds **source code only** (application code, AWS CDK infrastructure, tests and demo scripts). Slides, presentation scripts, screenshots and measurement results are kept outside GitHub.
+This repository contains the complete code, report, and slides for both the mini-project and the seminar:
 
 ```
-project/        Mini-project: course registration system
-  infra/        AWS CDK stacks (planned)
-  backend/      Lambda functions: receiver, worker, versions 1–3 (planned)
-  web/          Static web UI on S3 + CloudFront (planned)
-  loadtest/     k6 scripts and the EC2 load generator (planned)
-  analysis/     Analysis notebooks (planned)
-  tests/smoke/  Smoke tests for the AWS toolchain
-seminar/        Seminar: observability demos
-  logs/         Structured logs, Logs Insights, metric filter + alarm, local Jaeger
-  alarms/       Metrics, dashboard, SLO-based alarm + SNS email, TTD/TTR measurement
-.github/        CI workflows
+mini-project-code/    Mini-project: course registration system (MyBK-styled UI, see mini-project-code/README.md)
+  app/                CDK app (9 stacks), Lambda code for stages 1–3, web UI, local server, tests
+  tools/              k6 load test, seed, verify
+  analysis/           17-run load-test analysis notebook & CloudWatch fetcher
+mini-project-report/  Mini-project final report (LaTeX source, figures, build.ps1)
+mini-project-slide/   Mini-project presentation slides (LaTeX Beamer)
+seminar-slide/        Seminar slides (PetAdoptions demo), DEMO_RUNBOOK.md, SOURCES.md & speaker notes
+.github/              CI workflows
 ```
