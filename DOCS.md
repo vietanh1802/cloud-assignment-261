@@ -2,12 +2,12 @@
 
 Nhánh này chứa tài liệu nộp của mini-project. **Không merge** vào `main` hay `final-mini-project` (nhánh nộp source code). Bản đồ công việc: issue #108.
 
-| Thư mục | Nội dung | Issue |
-|---|---|---|
-| `report/` | Report LaTeX, tiếng Anh, template HCMUT. Mỗi chương một file trong `chapters/` | #115 |
-| `report/figures/` | 5 sơ đồ drawio (`.drawio` để sửa, `.pdf` để chèn), biểu đồ kết quả, ảnh chụp app trong `shots/` | #113, #114 |
-| `slides/` | Slide Beamer, 15 slide + 4 slide backup, kể theo 4 hồi: burst → ba lần thử (mỗi lần sửa lộ ra lỗi tiếp theo) → kết quả → bài học. Ảnh chụp trong `images/shots/` | #116 |
-| `video/script.md` | Lời thuyết trình tiếng Anh theo từng slide; phần demo quay riêng (xem file) | #117 |
+| Thư mục           | Nội dung                                                                                                                                                                             | Issue      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `report/`         | Report LaTeX, tiếng Anh, template HCMUT. Mỗi chương một file trong `chapters/`                                                                                                 | #115       |
+| `report/figures/` | 5 sơ đồ drawio (`.drawio` để sửa, `.pdf` để chèn), biểu đồ kết quả, ảnh chụp app trong `shots/`                                                                 | #113, #114 |
+| `slides/`         | Slide Beamer, 15 slide + 4 slide backup, kể theo 4 hồi: burst → ba lần thử (mỗi lần sửa lộ ra lỗi tiếp theo) → kết quả → bài học. Ảnh chụp trong `images/shots/` | #116       |
+| `video/script.md` | Lời thuyết trình tiếng Anh theo từng slide; phần demo quay riêng (xem file)                                                                                                    | #117       |
 
 ## Quy ước
 

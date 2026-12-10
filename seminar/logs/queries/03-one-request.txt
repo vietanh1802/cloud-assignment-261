@@ -1,3 +1,0 @@
-fields @timestamp, @message
-| filter @message like "PASTE-REQUEST-ID"
-| sort @timestamp asc

@@ -8,7 +8,7 @@ Group repository for the **mini-project** and the **seminar** of CO3141 Cloud Co
 | Khoa | [@Tehma123](https://github.com/Tehma123) |
 | Nam | [@R1kk4-213](https://github.com/R1kk4-213) |
 
-> **Status:** the mini-project app is complete and deploys with one command (`cdk deploy --all`). How to deploy, sign in, run the Demo Lab, load test and run the tests: [project/README.md](project/README.md). The seminar demos are in `seminar/`.
+> **Status:** the mini-project app is complete and deploys with one command (`cdk deploy --all`). How to deploy, sign in, run the Demo Lab, load test and run the tests: [mini-project-code/README.md](mini-project-code/README.md). The seminar slides, demo runbook and source attributions are in [seminar-slide/](seminar-slide/README.md).
 
 ---
 
@@ -101,15 +101,14 @@ CloudWatch dashboard: Lambda concurrency, queue depth, DynamoDB throttling, erro
    - what the free tier covers;
    - the three usual reasons costs blow up: verbose logs, high-cardinality metrics, and no log retention period.
 
-### Live demo
-1. A Python Lambda function that calls DynamoDB. It has two switches set through environment variables: a random error rate and an artificial latency.
-2. Attach the ADOT Lambda layer and enable active tracing. This gives automatic instrumentation with no code changes.
-3. A CloudWatch dashboard for invocations, errors and latency, with log retention set to 3–7 days.
-4. A CloudWatch alarm that sends an email through SNS when errors cross a threshold.
-5. Turn on the error switch and measure **MTTD**: the time from when the fault starts to when the alert email arrives.
-6. Turn on the latency switch and use **X-Ray** to show exactly which step is slow.
-7. Use **Logs Insights** to query the failed requests.
-8. **No vendor lock-in:** run the same code locally and send traces to **Jaeger** by changing only the exporter configuration.
+### Live demo (PetAdoptions on AWS)
+The seminar demo uses the official AWS sample microservices application **PetAdoptions** from [aws-samples/one-observability-demo](https://github.com/aws-samples/one-observability-demo) (revision `0ec6e5f`) as the target system under observation — see [seminar-slide/SOURCES.md](seminar-slide/SOURCES.md) and [seminar-slide/DEMO_RUNBOOK.md](seminar-slide/DEMO_RUNBOOK.md) for full attribution and step-by-step commands.
+
+On top of the deployed sample, the team configured the observability workflow and ran a live payment incident investigation:
+1. **Configure SLO & alerting (team setup):** create a 99% availability SLO (1-hour rolling window) on `payforadoption-api-go` (`POST /api/completeadoption`) in CloudWatch Application Signals, wired to a burn-rate alarm and SNS email notification.
+2. **Trigger the incident:** enable the built-in payment error mode via SSM Parameter Store (`aws ssm put-parameter --name /petstore/errormode1 --type String --value true --overwrite`) without modifying code or redeploying.
+3. **Investigate across all signals:** Detect via **SLO burn-rate alarm** → Locate the degraded operation in **Application Signals metrics** (plus Aurora `DatabaseConnections`) → Isolate a failing request in **X-Ray traces** → Explain the degradation path in **CloudWatch Logs Insights** using the `trace_id` → Identify who changed `/petstore/errormode1` in **AWS CloudTrail**.
+4. **Recover & verify:** flip `/petstore/errormode1` back to `false` and verify faults, latency and SLO burn rate return to baseline.
 
 ---
 
@@ -121,21 +120,17 @@ CloudWatch dashboard: Lambda concurrency, queue depth, DynamoDB throttling, erro
 | Weeks 12–14 | Seminar presentation in class |
 | 12/12/2026 | Final submission: report, slides, source code, presentation videos |
 
-## Repository layout (all-in-one branch `final-all`)
+## Repository layout
 
-This branch combines the latest code, slides, report, and video script for both the mini-project and the seminar:
+This repository contains the complete code, report, and slides for both the mini-project and the seminar:
 
 ```
-project/          Mini-project: course registration system (MyBK-styled UI, see project/README.md)
-  app/            CDK app (9 stacks), Lambda code for stages 1–3, web UI, local server, tests
-  tools/          k6 load test, seed, verify
-  analysis/       17-run load-test analysis notebook & CloudWatch fetcher
-report/           Mini-project final report (LaTeX source, figures, build.ps1)
-slides/           Mini-project presentation slides (LaTeX Beamer)
-video/            Mini-project video presentation script (script.md)
-seminar/          Seminar: observability demos on AWS
-  logs/           Structured logs, Logs Insights, metric filter + alarm, local Jaeger
-  alarms/         Metrics, dashboard, SLO-based alarm + SNS email, TTD/TTR measurement
-seminar-slides/   Seminar presentation slides, PetAdoptions demo runbook, speaker notes & assets
-.github/          CI workflows
+mini-project-code/    Mini-project: course registration system (MyBK-styled UI, see mini-project-code/README.md)
+  app/                CDK app (9 stacks), Lambda code for stages 1–3, web UI, local server, tests
+  tools/              k6 load test, seed, verify
+  analysis/           17-run load-test analysis notebook & CloudWatch fetcher
+mini-project-report/  Mini-project final report (LaTeX source, figures, build.ps1)
+mini-project-slide/   Mini-project presentation slides (LaTeX Beamer)
+seminar-slide/        Seminar slides (PetAdoptions demo), DEMO_RUNBOOK.md, SOURCES.md & speaker notes
+.github/              CI workflows
 ```
