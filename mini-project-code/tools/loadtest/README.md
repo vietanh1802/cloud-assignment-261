@@ -1,37 +1,37 @@
 # Load test
 
-Công cụ đo kế thừa từ pre-work: k6 giả lập "mở đăng ký", `seed.py` đưa bảng về 20 lớp × 50 chỗ, `verify.py` đếm bản ghi đăng ký thật để tìm Overbooking.
+Benchmark tooling inherited from pre-work: k6 simulates "registration opening", `seed.py` resets tables to 20 courses × 50 seats, and `verify.py` counts actual registration records to detect overbooking.
 
-| File | Việc |
+| File | Purpose |
 |---|---|
-| `k6/register.js` | `STUDENTS` sinh viên ảo bấm trong 10 giây, `requestId` ngẫu nhiên, khoảng 10% bấm đúp; Stage 3 hỏi `/status` |
-| `seed.py` | Reset bảng của một stage (tên bảng lấy từ output stack) |
-| `verify.py` | Đếm Registered, chỗ vượt sĩ số (Overbooking), đăng ký trùng; đối chiếu với k6 |
-| `store.py` | Đọc/ghi bảng DynamoDB cho seed và verify |
+| `k6/register.js` | `STUDENTS` virtual students submit within 10 seconds with random `requestId`s and ~10% double-clicks; Stage 3 polls `/status` |
+| `seed.py` | Resets tables for a stage (table names read from stack outputs) |
+| `verify.py` | Counts Registered students, overbooked seats (Overbooking), and duplicate registrations; cross-checks against k6 |
+| `store.py` | Reads/writes DynamoDB tables for seed and verify |
 
-Cần Python 3.12, `boto3`, AWS CLI đã đăng nhập, và [k6](https://grafana.com/docs/k6/latest/set-up/install-k6/).
+Requires Python 3.12, `boto3`, an authenticated AWS CLI, and [k6](https://grafana.com/docs/k6/latest/set-up/install-k6/).
 
 ```powershell
 cd project/tools/loadtest
 python seed.py --stack ProjectStage1
-$env:TEST_KEY = <chạy lệnh TestKeyCommand trong output của ProjectAuth>
+$env:TEST_KEY = <run TestKeyCommand from ProjectAuth stack outputs>
 k6 run -e BASE_URL=<ApiUrl>test/stage1 -e TEST_KEY=$env:TEST_KEY -e STUDENTS=1000 k6/register.js
 python verify.py --stack ProjectStage1 --k6-summary k6-summary.json
 ```
 
-k6 bắn vào route kiểm thử `/test/<stage>/register`: nhận `studentId` trong body, không cần đăng nhập, nhưng phải gửi đúng mã bí mật (header `x-test-key`). Đổi stage bằng `BASE_URL` (`test/stage1`, `test/stage2`, `test/stage3`).
+k6 targets the test route `/test/<stage>/register`: it accepts `studentId` in the request body without authentication, but requires the secret key (`x-test-key` header). Switch stages via `BASE_URL` (`test/stage1`, `test/stage2`, `test/stage3`).
 
-## Tham số k6 (`-e TÊN=giá trị`)
+## k6 Parameters (`-e NAME=value`)
 
-| Biến | Mặc định | Ý nghĩa |
+| Variable | Default | Description |
 |---|---|---|
-| `BASE_URL` | `http://127.0.0.1:8000/test/stage3` | Route kiểm thử của stage |
-| `TEST_KEY` | `local` | Mã bí mật của route kiểm thử (server ở máy dùng `local`) |
-| `STUDENTS` | `1000` | Số sinh viên ảo |
-| `DURATION` | `10s` | Khoảng thời gian sinh viên bấm |
-| `DOUBLE_CLICK` | `0.1` | Tỉ lệ bấm 2 lần cùng lúc (cùng `requestId`) |
-| `POLL_INTERVAL` / `POLL_TIMEOUT` | `1` / `60` giây | Stage 3: chu kỳ hỏi `/status` và thời gian chờ tối đa |
-| `PRE_VUS` | `= STUDENTS` | Số VU cấp sẵn |
-| `SUMMARY_PATH` | `k6-summary.json` | File JSON kết quả |
+| `BASE_URL` | `http://127.0.0.1:8000/test/stage3` | Test route for the target stage |
+| `TEST_KEY` | `local` | Secret key for the test route (local server uses `local`) |
+| `STUDENTS` | `1000` | Number of virtual students |
+| `DURATION` | `10s` | Time window during which students submit requests |
+| `DOUBLE_CLICK` | `0.1` | Fraction of students sending 2 concurrent clicks (same `requestId`) |
+| `POLL_INTERVAL` / `POLL_TIMEOUT` | `1` / `60` seconds | Stage 3: `/status` polling interval and maximum wait time |
+| `PRE_VUS` | `= STUDENTS` | Number of pre-allocated VUs |
+| `SUMMARY_PATH` | `k6-summary.json` | Output JSON summary file |
 
-Stage 3 cần khoảng 1,8 GB RAM cho 5.000 VU. Báo cáo có "bị bỏ (thiếu VU)" lớn hơn 0 thì lần đo đó không hợp lệ.
+Stage 3 requires roughly 1.8 GB of RAM for 5,000 VUs. If the report shows `dropped (insufficient VUs)` greater than 0, that run is invalid.

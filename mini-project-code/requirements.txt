@@ -1,7 +1,7 @@
 aws-cdk-lib>=2.170,<3
 constructs>=10,<11
 boto3>=1.34
-botocore[crt]           # đăng nhập AWS CLI bằng `aws login`
+botocore[crt]           # AWS CLI login via `aws login`
 moto[dynamodb,sqs]>=5,<6
 pytest>=8
 requests>=2.31

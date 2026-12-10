@@ -1,4 +1,4 @@
-# Kết quả đo không đưa lên GitHub
+# Benchmark results excluded from GitHub
 results/
 k6-summary.json
 verify.json

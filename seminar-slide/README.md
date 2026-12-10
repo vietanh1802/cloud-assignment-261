@@ -1,44 +1,44 @@
 # Seminar: theory and one PetAdoptions demo
 
-Slide tiếng Anh, LaTeX Beamer 16:9. Giữ theme Madrid, màu xanh, font và ảnh nền HCMUT. Lý thuyết dựa trên bài L16 của David Eyers, có ghi nguồn và giấy phép.
+English slides in 16:9 LaTeX Beamer. Retains the Madrid theme, blue color scheme, fonts, and HCMUT background image. Theory is based on David Eyers's lecture L16, with attribution and license recorded.
 
-- PDF mới: `seminar-preview.pdf`.
-- 37 trang trong bản build hiện tại (gồm bìa, 5 trang chuyển section và Q&A).
-- Source: `main.tex`; thông tin nhóm và học kỳ: `info.tex`.
+- Latest PDF: `seminar-preview.pdf`.
+- 37 pages in the current build (including title slide, 5 section dividers, and Q&A).
+- Source: `main.tex`; group and semester metadata: `info.tex`.
 
 ## Build
 
-Windows PowerShell: `.\build.ps1`. Hoặc compile `main.tex` bằng XeLaTeX hai lần. Overleaf: nén cả thư mục `seminar-slides/` thành zip rồi upload, chọn compiler XeLaTeX và main document `main.tex`. Output build nằm trong `build-redesign/` và không đưa lên git.
+Windows PowerShell: `.\build.ps1`. Or compile `main.tex` twice with XeLaTeX. On Overleaf: zip the entire `seminar-slides/` folder and upload it, set the compiler to XeLaTeX, and set the main document to `main.tex`. Build output goes into `build-redesign/` and is not tracked in git.
 
-## Các section
+## Sections
 
-Trang Outline tổng ở slide 2. Mỗi section có trang chuyển riêng, sinh tự động bằng `\AtBeginSection` trong `main.tex`:
+The overall Outline is on slide 2. Each section has its own divider slide, generated automatically via `\AtBeginSection` in `main.tex`:
 
-1. Introduction: trang chuyển 3.
-2. Telemetry Signals: trang chuyển 8.
-3. OpenTelemetry and Reliability: trang chuyển 17.
-4. Demo: PetAdoptions on AWS: trang chuyển 22, nội dung 23–33.
-5. Conclusion: trang chuyển 34.
+1. Introduction: divider on slide 3.
+2. Telemetry Signals: divider on slide 8.
+3. OpenTelemetry and Reliability: divider on slide 17.
+4. Demo: PetAdoptions on AWS: divider on slide 22, content on slides 23–33.
+5. Conclusion: divider on slide 34.
 
-Slide 4 dẫn dắt vấn đề: hệ thống đang chạy chưa bảo đảm kết quả đúng, phản hồi nhanh hoặc sử dụng tài nguyên hiệu quả. Slide 5 theo cấu trúc slide 4 của L16: định nghĩa Observability và luồng Telemetry → Observability → Action.
+Slide 4 introduces the problem: a running system does not guarantee correct results, fast responses, or efficient resource usage. Slide 5 follows the structure of slide 4 from L16: defining Observability and the Telemetry → Observability → Action pipeline.
 
-Slide 7 chỉ giới thiệu ba trụ cột. Phần 2 giải thích lần lượt: Metrics (9), Metric Types (10), Latency Distributions (11), Logs (12), Structured Logs (13), Traces and Spans (14), Reading a Trace (15), Trace Context (16). Slide 14 minh họa quan hệ giữa trace và span; slide 15 hướng dẫn đọc thời gian trên biểu đồ waterfall.
+Slide 7 only introduces the three pillars. Part 2 explains each in turn: Metrics (9), Metric Types (10), Latency Distributions (11), Logs (12), Structured Logs (13), Traces and Spans (14), Reading a Trace (15), Trace Context (16). Slide 14 illustrates the relationship between a trace and its spans; slide 15 shows how to read timing on a waterfall chart.
 
-Ảnh và biểu đồ ở `images/part2/`: hai minh họa khái niệm được tạo bằng image_gen, ba biểu đồ được tạo bằng Matplotlib từ số liệu minh họa. Prompt gốc và script tạo biểu đồ được lưu cùng thư mục. Đây không phải bằng chứng từ demo.
+Images and charts in `images/part2/`: two conceptual illustrations created with image_gen, and three Matplotlib charts plotted from illustrative data. The original prompts and plotting scripts are saved in the same folder. These are not evidence from the demo.
 
-## Điền sau demo
+## Post-demo fill-ins
 
-- `results.tex`: các macro để trống cho kết quả thật (SLO 99%, cửa sổ 1 giờ đã điền sẵn).
-- `images/demo/`: đặt 7 ảnh đúng tên để tự thay khung ADD AFTER DEMO.
-- `DEMO_FILL_INS.md`: ảnh và cách đo từng chỉ số.
-- `DEMO_RUNBOOK.md`: kịch bản, chuẩn bị revision, phân vai và thời lượng.
-- `SPEAKER_NOTES.md`: lời dẫn tiếng Anh từng trang, sinh lại từ `\note{}` trong source bằng lệnh `python gen_notes.py .` (chạy trong thư mục này).
-- `SOURCES.md`: nguồn L16, giấy phép và source PetAdoptions ghim commit.
+- `results.tex`: empty macros awaiting real measurements (99% SLO and 1-hour window are pre-filled).
+- `images/demo/`: place 7 appropriately named screenshots here to automatically replace the ADD AFTER DEMO placeholders.
+- `DEMO_FILL_INS.md`: screenshot list and how to measure each metric.
+- `DEMO_RUNBOOK.md`: script, revision prep, role assignments, and timing.
+- `SPEAKER_NOTES.md`: English speaker notes per slide, regenerated from `\note{}` in the source using `python gen_notes.py .` (run inside this directory).
+- `SOURCES.md`: L16 reference, license, and pinned PetAdoptions source commit.
 
-## Sửa nội dung
+## Editing content
 
-Sửa các file `content/00-...`, `01-...` được input trong `main.tex`. Các bản cũ, file nháp và bản backup chỉ lưu trên máy Việt Anh, không đưa lên GitHub.
+Edit the `content/00-...`, `01-...` files included in `main.tex`. Older versions, draft files, and backups are kept only on Việt Anh's machine and are not pushed to GitHub.
 
-Kịch bản demo: bật error mode của `payforadoption-go` bằng SSM `/petstore/errormode1`. Không sửa code, không deploy lại. Điều tra theo chuỗi alarm SLO → metrics → trace → logs → CloudTrail, sau đó tắt công tắc và kiểm chứng SLI hồi phục.
+Demo scenario: enable `payforadoption-go` error mode via SSM `/petstore/errormode1`. No code changes, no redeployment. Investigate along the chain SLO alarm → metrics → trace → logs → CloudTrail, then disable the toggle and verify SLI recovery.
 
-Trước khi nộp: thay ảnh và số liệu bằng kết quả thật. Các tỉ lệ 20/20/30/30 và 70% là xác suất trong code, không phải kết quả đo.
+Before submission: replace all placeholder images and figures with real measurements. The 20/20/30/30 split and 70% rate are probabilities hardcoded in source, not measured results.

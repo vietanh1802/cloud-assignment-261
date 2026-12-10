@@ -1,11 +1,11 @@
-"""Sinh số liệu GIẢ, cùng định dạng thư mục kết quả của loadtest/run.py, để chạy thử notebook trước khi đo thật.
+"""Generate SYNTHETIC data in the same result directory format as loadtest/run.py to test the notebook before real benchmarks.
 
-    python make_fake_data.py            # ghi vào data/fake/
+    python make_fake_data.py            # writes to data/fake/
 
-Mô hình đơn giản, chỉ để biểu đồ có hình dạng hợp lý. KHÔNG dùng các con số này trong báo cáo.
-- Bản 1/2 ghi thẳng DynamoDB: vượt mức bảng chịu được thì request bị throttle (5xx).
-- Bản 1 đọc rồi ghi: lớp gần đầy bị nhận lố; bấm 2 lần sinh bản ghi trùng.
-- Bản 3: hàng đợi FIFO, N worker × 40 message/giây, bảng provisioned chịu tối đa ~300 message/giây.
+Simple model intended only to give the charts plausible shapes. DO NOT use these numbers in the report.
+- Versions 1/2 write directly to DynamoDB: exceeding table capacity causes throttled requests (5xx).
+- Version 1 reads then writes: nearly full courses get overbooked; double-clicks produce duplicate records.
+- Version 3: FIFO queue, N workers × 40 messages/sec, provisioned table handles up to ~300 messages/sec.
 """
 
 import json
@@ -19,7 +19,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "loadtest"))
-from verify import compute, cross_check_k6  # noqa: E402  (dùng đúng code verify thật)
+from verify import compute, cross_check_k6  # noqa: E402  (uses the actual verify code)
 
 CLASSES, CAPACITY, DURATION, DOUBLE_CLICK = 20, 50, 10.0, 0.1
 POLL_TIMEOUT = 60
@@ -40,7 +40,7 @@ def trend(values):
 
 
 def latencies(rng, size, median_ms, cold, slow_frac=0.0):
-    """Độ trễ lognormal + vài cold start Lambda + một phần request bị SDK thử lại khi throttle."""
+    """Lognormal latency + a few Lambda cold starts + a fraction of requests retried by the SDK on throttling."""
     x = rng.lognormal(math.log(median_ms), 0.35, size)
     x[rng.choice(size, size=min(size, cold), replace=False)] += rng.uniform(400, 900, min(size, cold))
     slow = rng.random(size) < slow_frac
@@ -62,7 +62,7 @@ def simulate(version, n, students, mode, rng):
     if version in (1, 2):
         capacity = {1: 700, 2: 300}[version] if mode == "provisioned" else 4000
         err_p = min(0.95, max(0.0, 1 - capacity / rate)) + (0.002 if mode == "on-demand" else 0)
-        failed = rng.random(students) < err_p ** (1 + dc)  # bấm 2 lần: lỗi khi cả 2 lần đều lỗi
+        failed = rng.random(students) < err_p ** (1 + dc)  # double-click: fails only if both attempts fail
         extra = rng.poisson(0.5 * (1 - err_p) * rate / 110, CLASSES) if version == 1 else [0] * CLASSES
         records = [0] * CLASSES
         for i in range(students):
@@ -73,17 +73,17 @@ def simulate(version, n, students, mode, rng):
                 status[i] = "ok"
                 records[c] += 1
                 regs.append({"studentId": f"S{i + 1:05d}", "courseId": f"C{c + 1:02d}"})
-                if version == 1 and dc[i] and rng.random() < 0.7:  # 2 lần bấm cùng được ghi
+                if version == 1 and dc[i] and rng.random() < 0.7:  # both double-click attempts get written
                     records[c] += 1
                     regs.append({"studentId": f"S{i + 1:05d}", "courseId": f"C{c + 1:02d}"})
             else:
                 status[i] = "full"
-        enrolled = [min(r, CAPACITY) for r in records]  # bản 1 mất cập nhật: bộ đếm dừng ở sĩ số
+        enrolled = [min(r, CAPACITY) for r in records]  # version 1 lost updates: counter stops at capacity
         base = {1: 40, 2: 55}[version]
         accept = latencies(rng, posts, base, cold=int(rate * 0.05) + 5, slow_frac=err_p * 0.6)
         result = accept[:students][status != "ERROR"]
         polls = 0
-        w = sum(2 if s == "ok" else 0 for s in status) + 0.5 * posts  # ghi + đọc
+        w = sum(2 if s == "ok" else 0 for s in status) + 0.5 * posts  # writes + reads
         cw.update({
             "lambda": {"register": {"invocations": posts + 1, "errors": int(round(err_p * posts)), "throttles": 0,
                                     "avgDurationMs": base, "memoryMb": 256}},
@@ -96,7 +96,7 @@ def simulate(version, n, students, mode, rng):
         mu = n * 40.0
         cap = 300.0 if mode == "provisioned" else math.inf
         eff = min(mu, cap)
-        # Hàng đợi FIFO: mỗi sinh viên 1 message (+1 nếu bấm 2 lần); kết quả có khi message đầu được xử lý.
+        # FIFO queue: 1 message per student (+1 on double-click); result is available when the first message is processed.
         msg_t = np.repeat(arrive, 1 + dc.astype(int))
         msg_owner = np.repeat(np.arange(students), 1 + dc.astype(int))
         done = np.empty(msg_t.size)
@@ -122,7 +122,7 @@ def simulate(version, n, students, mode, rng):
         accept = latencies(rng, posts, 25, cold=int(rate * 0.02) + 5)
         seen = wait <= POLL_TIMEOUT
         k6_status = np.where(seen, status, "TIMEOUT")
-        result = accept[:students][seen] + np.ceil(wait[seen]) * 1000  # hỏi /status mỗi giây
+        result = accept[:students][seen] + np.ceil(wait[seen]) * 1000  # poll /status every second
         polls = int(np.minimum(np.ceil(wait), POLL_TIMEOUT).sum())
         throttles = int((mu - cap) / mu * msg_t.size) if mu > cap else 0
         redeliver = int(rng.binomial(msg_t.size, 0.01))
@@ -184,7 +184,7 @@ def main():
         end = t + timedelta(seconds=duration_s)
         meta = {"version": version, "n": n, "students": students, "duration": "10s", "doubleClick": DOUBLE_CLICK,
                 "courses": CLASSES, "capacity": CAPACITY, "baseUrl": "fake", "target": "fake", "table": None,
-                "capacityMode": mode, "note": "SỐ LIỆU GIẢ (make_fake_data.py)", "startedAt": t.isoformat(),
+                "capacityMode": mode, "note": "SYNTHETIC DATA (make_fake_data.py)", "startedAt": t.isoformat(),
                 "k6EndedAt": end.isoformat(), "endedAt": end.isoformat(), "k6ExitCode": 0}
         (d / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
         cw["window"] = {"start": t.isoformat(), "end": end.isoformat()}
@@ -193,7 +193,7 @@ def main():
             q["t0"] = t.isoformat()
             (d / "queue_depth.json").write_text(json.dumps(q), encoding="utf-8")
         t += timedelta(minutes=10)
-    print(f"Đã sinh {len(RUNS)} lần đo giả vào {out_root}")
+    print(f"Generated {len(RUNS)} synthetic runs in {out_root}")
 
 
 if __name__ == "__main__":

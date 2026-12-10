@@ -1,4 +1,4 @@
-"""Demo Lab: Lambda đọc và reset dữ liệu của cả ba stage (bảng của stage nào vẫn nằm ở stack đó)."""
+"""Demo Lab: Lambdas that inspect and reset data across all three stages (each stage's tables remain in its own stack)."""
 
 import json
 
@@ -18,7 +18,7 @@ class LabStack(StageStack):
         env = {f"{k.upper()}_TABLE": t.table_name for k, t in tables.items()}  # STAGE1_COURSES_TABLE, ...
         env.update(STAGE3_QUEUE_URL=s3.queue.queue_url, STAGE3_DLQ_URL=s3.dlq.queue_url, LAB_TABLE=s3.config.table_name)
 
-        # Reset chạy nền: xoá hàng nghìn bản ghi trên bảng 25 WCU lâu hơn 30 s của HTTP API
+        # Background reset: deleting thousands of items on a 25 WCU table exceeds the 30 s HTTP API timeout
         reset = self.function("lab-reset", env, timeout=900)
         lab = self.function("lab", {**env, "RESET_FUNCTION": reset.function_name}, timeout=30)
         reset.grant_invoke(lab)
@@ -30,7 +30,7 @@ class LabStack(StageStack):
             for q in (s3.queue, s3.dlq):
                 q.grant(fn, "sqs:GetQueueAttributes")
 
-        # Deploy lần đầu: seed 20 lớp × 50 chỗ cho cả ba stage (gọi lab-reset bất đồng bộ)
+        # First deploy: seed 20 classes x 50 seats for all three stages (invoke lab-reset asynchronously)
         for stage in stages:
             seed = cr.AwsCustomResource(
                 self, f"Seed-{stage}", install_latest_aws_sdk=False,
@@ -41,9 +41,9 @@ class LabStack(StageStack):
                     physical_resource_id=cr.PhysicalResourceId.of(f"seed-{stage}")),
                 policy=cr.AwsCustomResourcePolicy.from_statements([iam.PolicyStatement(
                     actions=["lambda:InvokeFunction"], resources=[reset.function_arn])]))
-            seed.node.add_dependency(reset)  # chạy sau khi lab-reset đã có quyền ghi bảng
+            seed.node.add_dependency(reset)  # run after lab-reset has table write permissions
 
-        # Mô phỏng: 20 Lambda sinh viên ảo gọi route kiểm thử qua HTTP API (địa chỉ API lấy từ request lúc chạy)
+        # Simulation: 20 virtual-student Lambdas calling test routes via HTTP API (API URL taken from the runtime request)
         student = self.function("lab-student", {"LAB_TABLE": s3.config.table_name, "TEST_KEY": test_key}, timeout=60,
                                 reserved_concurrent_executions=20, retry_attempts=0)
         simulate = self.function("lab-simulate", {"LAB_TABLE": s3.config.table_name,

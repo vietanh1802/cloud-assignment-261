@@ -1,7 +1,7 @@
-"""Stage 3, receiver: POST /register (và route kiểm thử) chỉ ghi nhận rồi đưa vào hàng đợi, trả 202 ngay.
+"""Stage 3, receiver: POST /register (and test route) records the request, enqueues it, and returns 202 immediately.
 
-Không đụng vào bảng Courses/Registrations: toàn bộ đợt tải dồn nằm trong SQS,
-worker lấy ra với tốc độ giới hạn (queue-based load leveling).
+Does not touch Courses/Registrations writes: the entire traffic burst is buffered in SQS and drained by
+workers at a bounded rate (queue-based load leveling).
 """
 
 import json
@@ -15,7 +15,7 @@ from common.courses import scan_courses
 from common.round import cached_round
 
 REQUEST_TTL = 24 * 3600
-_course_ids = None  # danh sách lớp, cache trong container; gặp mã lạ thì đọc lại (admin vừa thêm lớp)
+_course_ids = None  # class ID list cached in container; refreshed on unknown ID (e.g. newly added by admin)
 
 
 def known_course(course_id):
@@ -24,12 +24,12 @@ def known_course(course_id):
         try:
             _course_ids = {it["courseId"]["S"] for it in scan_courses()}
         except ClientError:
-            return True  # không đọc được thì để worker xử lý
+            return True  # if unreadable, let the worker handle validation
     return course_id in _course_ids
 
 
 def accept(request_id, student_id, course_id):
-    """Dùng chung cho route sinh viên và route kiểm thử."""
+    """Shared by both the student route and the test route."""
     if not known_course(course_id):
         return response(400, {"error": "UNKNOWN_COURSE", "message": course_id})
 
@@ -44,11 +44,11 @@ def accept(request_id, student_id, course_id):
     except ClientError as e:
         if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
             raise
-        # Cùng requestId đã gửi trước đó (bấm 2 lần, client thử lại).
+        # Same requestId was submitted before (double-click or client retry).
         status = e.response.get("Item", {}).get("status", {}).get("S", "processing")
         if status != "processing":
             return response(202, {"requestId": request_id, "status": status})
-        # Vẫn đang xử lý: gửi lại message cho chắc (lần trước có thể chưa vào được hàng đợi); worker idempotent.
+        # Still processing: resend the message to be safe (previous attempt may have failed before enqueuing); worker is idempotent.
 
     sqs.send_message(QueueUrl=QUEUE_URL, MessageBody=json.dumps(
         {"requestId": request_id, "studentId": student_id, "courseId": course_id}))
@@ -71,7 +71,7 @@ def handler(event, context):
 
 
 def test_handler(event, context):
-    """Route kiểm thử: studentId trong body, cần mã bí mật. Không kiểm đợt đăng ký (k6, mô phỏng chạy lúc nào cũng được)."""
+    """Test route: studentId in body, requires secret key. Skips round check so k6 and simulations can run anytime."""
     if not has_test_key(event):
         return FORBIDDEN
     try:

@@ -1,36 +1,36 @@
 # Glossary
 
-Thuật ngữ dùng chung trong code, web, README, report và slide.
+Shared terminology used across the codebase, web UI, README, report, and slides.
 
-## Ba thiết kế
+## Three designs
 
-| Thuật ngữ | Nghĩa |
+| Term | Meaning |
 |---|---|
-| **Stage 1 – Naive** | Lambda đọc số chỗ rồi ghi, hai thao tác rời. Chạy song song thì lộ Overbooking. Code: `app/services/stage1/` |
-| **Stage 2 – Atomic** | Lambda ghi thẳng vào DynamoDB bằng transaction có điều kiện. Burst dồn vào bảng provisioned không co giãn kịp, sinh viên nhận Failed. Code: `app/services/stage2/` |
-| **Stage 3 – Buffered** | Thiết kế chính. Receiver nhận yêu cầu → SQS → worker (tối đa N) → transaction có điều kiện. Không Overbooking, không Failed; cái giá là chờ kết quả. Code: `app/services/stage3/` |
-| **N** | Số worker Stage 3 chạy đồng thời tối đa (`max_concurrency` của SQS event source). Tham số CDK `-c n=`, mặc định 5 |
+| **Stage 1 – Naive** | Lambda reads the seat count and then writes—two separate operations. Concurrent requests expose Overbooking. Code: `app/services/stage1/` |
+| **Stage 2 – Atomic** | Lambda writes directly to DynamoDB using a conditional transaction. A burst overwhelms the provisioned table before it can scale, so students receive Failed responses. Code: `app/services/stage2/` |
+| **Stage 3 – Buffered** | Main design. Receiver accepts the request → SQS → workers (up to N) → conditional transaction. Zero Overbooking, zero Failed; the trade-off is waiting for the result. Code: `app/services/stage3/` |
+| **N** | Maximum concurrent Stage 3 workers (`max_concurrency` on the SQS event source). CDK context parameter `-c n=`, default `5` |
 
-## Kết quả một yêu cầu đăng ký
+## Outcomes of a registration request
 
-| Thuật ngữ | Nghĩa | Trong API |
+| Term | Meaning | In the API |
 |---|---|---|
-| **Accepted** | Stage 3 đã nhận yêu cầu, đưa vào hàng đợi, chưa có kết quả | `202`, `status: processing` |
-| **Registered** | Đăng ký thành công, có bản ghi `Registration` | `status: ok` |
-| **Rejected** | Bị từ chối đúng luật: lớp đầy hoặc đã đăng ký lớp đó trước đó | `status: full` / `duplicate` |
-| **Failed** | Hệ thống không xử lý được yêu cầu (throttle, lỗi). Khác Rejected: Failed là lỗi của hệ thống | `5xx` (Stage 1, 2), `status: failed` (Stage 3) |
-| **Overbooking** | Số chỗ vượt sĩ số: Σ max(0, số bản ghi `Registration` − capacity) mỗi lớp. Đếm bản ghi thật, không tin bộ đếm `enrolled` | |
+| **Accepted** | Stage 3 has received the request and enqueued it; outcome is not ready yet | `202`, `status: processing` |
+| **Registered** | Registration succeeded; a `Registration` record exists | `status: ok` |
+| **Rejected** | Legitimately declined by business rules: class is full or student already registered for that class | `status: full` / `duplicate` |
+| **Failed** | System could not process the request (throttling, error). Distinct from Rejected: Failed is a system failure | `5xx` (Stages 1, 2), `status: failed` (Stage 3) |
+| **Overbooking** | Seats beyond capacity: Σ max(0, count of `Registration` records − capacity) across all classes. Counts actual records rather than trusting the `enrolled` counter | |
 
-## Thời gian
+## Latency metrics
 
-| Thuật ngữ | Nghĩa |
+| Term | Meaning |
 |---|---|
-| **Accept latency** | Từ lúc gửi `POST /register` tới lúc nhận response (Stage 3: response `202`) |
-| **Time to result** | Từ lúc bấm đăng ký tới lúc biết kết quả cuối (Registered hoặc Rejected). Stage 1, 2 bằng Accept latency; Stage 3 gồm cả thời gian nằm trong hàng đợi |
+| **Accept latency** | Time from sending `POST /register` until receiving the HTTP response (Stage 3: `202` response) |
+| **Time to result** | Time from clicking register until the final outcome (Registered or Rejected) is known. Equals Accept latency in Stages 1 and 2; includes queue wait time in Stage 3 |
 
-## Khác
+## Other
 
-| Thuật ngữ | Nghĩa |
+| Term | Meaning |
 |---|---|
-| **Burst** | Rất nhiều yêu cầu đến trong vài giây, như lúc mở đợt đăng ký |
-| **Đợt đăng ký (round)** | Khoảng thời gian admin mở cho sinh viên đăng ký (`Config.round`: `open` / `closed`) |
+| **Burst** | A large volume of requests arriving within a few seconds, such as when a registration round opens |
+| **Registration round (round)** | The time window during which an admin allows students to register (`Config.round`: `open` / `closed`) |

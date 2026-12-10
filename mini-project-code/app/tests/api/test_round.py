@@ -41,7 +41,7 @@ def test_closing_round_rejects_registration_within_5_seconds(base_url, student, 
                           headers=student["headers"])
         if r.status_code != 202:
             break
-        assert time.time() - start < 6, "đóng đợt chưa có hiệu lực sau 5 s"
+        assert time.time() - start < 6, "closing the round did not take effect within 5 s"
         time.sleep(0.3)
     assert r.status_code == 409
     assert r.json()["error"] == "ROUND_CLOSED"

@@ -19,7 +19,7 @@ def test_failing_needs_test_key(base_url, student):
 
 
 def test_failed_request_is_listed(base_url):
-    # MSSV ngẫu nhiên: message này còn nằm trong DLQ, test redrive sau sẽ xử lý nó cùng lúc
+    # Random student ID: this message stays in the DLQ and will be processed together by the subsequent redrive test
     sid, course = "S" + uuid.uuid4().hex[:8], open_course(base_url)
     rid = send_to_dlq(base_url, sid, course)
     item = failed_requests(base_url)[rid]
@@ -56,6 +56,6 @@ def test_redrive_does_not_register_twice(base_url, student):
     deadline = time.time() + 5
     while rid in failed_requests(base_url) and time.time() < deadline:
         time.sleep(0.3)
-    time.sleep(3)  # chờ worker xử lý 2 message lặp
+    time.sleep(3)  # wait for the worker to process the 2 duplicate messages
     assert remaining(base_url, course) == before
     assert requests.get(f"{base_url}/status/{rid}", headers=student["headers"]).json()["status"] == "ok"

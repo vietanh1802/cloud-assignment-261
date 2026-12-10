@@ -1,11 +1,11 @@
-"""Cognito: user pool (tắt tự đăng ký), Hosted UI, tài khoản demo tạo sẵn. Kèm mã bí mật của route kiểm thử."""
+"""Cognito: user pool (self-signup disabled), Hosted UI, pre-created demo accounts. Includes secret key for test routes."""
 
 from aws_cdk import CfnOutput, RemovalPolicy, Stack
 from aws_cdk import aws_cognito as cognito
 from aws_cdk import aws_secretsmanager as sm
 from aws_cdk import custom_resources as cr
 
-# Tài khoản demo (mật khẩu cố định, ghi trong README). admin thuộc group "admin".
+# Demo accounts (fixed passwords, documented in README). admin belongs to the "admin" group.
 USERS = {"sv001": "Demo@2026", "sv002": "Demo@2026", "sv003": "Demo@2026", "admin": "Admin@2026"}
 
 
@@ -19,7 +19,7 @@ class AuthStack(Stack):
             domain_prefix=f"project-261-{self.account}"))
         self.client = self.pool.add_client(
             "Web", user_pool_client_name="project-web", generate_secret=False,
-            auth_flows=cognito.AuthFlow(user_password=True),  # cho test trên AWS lấy token bằng mật khẩu
+            auth_flows=cognito.AuthFlow(user_password=True),  # allows AWS tests to obtain tokens with password
             o_auth=cognito.OAuthSettings(
                 flows=cognito.OAuthFlows(implicit_code_grant=True), scopes=[cognito.OAuthScope.OPENID],
                 callback_urls=[web_url + "/"], logout_urls=[web_url + "/"]),
@@ -30,7 +30,7 @@ class AuthStack(Stack):
         for name, password in USERS.items():
             user = cognito.CfnUserPoolUser(self, f"User-{name}", user_pool_id=self.pool.user_pool_id,
                                            username=name, message_action="SUPPRESS")
-            # Đặt mật khẩu vĩnh viễn để đăng nhập ngay, không bị bắt đổi mật khẩu.
+            # Set a permanent password so users can sign in immediately without a forced password change.
             set_password = cr.AwsCustomResource(
                 self, f"Password-{name}", install_latest_aws_sdk=False,
                 on_update=cr.AwsSdkCall(
@@ -45,8 +45,8 @@ class AuthStack(Stack):
                     self, "AdminInGroup", user_pool_id=self.pool.user_pool_id,
                     group_name=group.ref, username=name).node.add_dependency(user)
 
-        # Mã bí mật của route kiểm thử /test/...: sinh khi deploy, Lambda nhận qua env TEST_KEY.
-        # Không đặt tên cố định: secret bị xoá còn giữ tên vài ngày, deploy lại sẽ trùng.
+        # Secret key for /test/... routes: generated on deploy, passed to Lambdas via TEST_KEY env var.
+        # Do not use a fixed name: deleted secrets stay reserved for several days, causing name collisions on redeploy.
         self.test_key_secret = sm.Secret(
             self, "TestKey", removal_policy=RemovalPolicy.DESTROY,
             generate_secret_string=sm.SecretStringGenerator(exclude_punctuation=True, password_length=32))

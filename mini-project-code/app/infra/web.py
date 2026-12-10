@@ -1,4 +1,4 @@
-"""Web tĩnh: S3 (private) + CloudFront (HTTPS). File web và config.js đưa lên bằng BucketDeployment."""
+"""Static web hosting: private S3 bucket + CloudFront (HTTPS). Web assets and config.js are uploaded via BucketDeployment."""
 
 from pathlib import Path
 
@@ -25,7 +25,7 @@ class WebStack(Stack):
 
 
 class WebFilesStack(Stack):
-    """Tách khỏi WebStack vì cần ApiUrl và Cognito, còn API và Cognito lại cần domain CloudFront."""
+    """Separated from WebStack because it needs ApiUrl and Cognito, while API and Cognito depend on the CloudFront domain."""
 
     def __init__(self, scope, construct_id, *, web, api_url, auth, **kwargs):
         super().__init__(scope, construct_id, **kwargs)

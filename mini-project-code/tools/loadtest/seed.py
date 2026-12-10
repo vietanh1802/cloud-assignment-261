@@ -1,6 +1,6 @@
-"""Đưa dữ liệu về trạng thái đầu trước mỗi lần đo: N lớp × M chỗ, không có đăng ký nào.
+"""Reset data to the initial state before each benchmark run: N courses × M seats, zero registrations.
 
-    python seed.py --stack ProjectStage1                   # 20 lớp × 50 chỗ, tên bảng lấy từ output stack
+    python seed.py --stack ProjectStage1                   # 20 courses × 50 seats, table names read from stack outputs
 """
 
 import argparse
@@ -17,8 +17,8 @@ def main():
 
     store = make_store(args)
     store.reset(args.courses, args.capacity)
-    print(f"Đã reset {store}: {args.courses} lớp × {args.capacity} chỗ = "
-          f"{args.courses * args.capacity} chỗ, 0 đăng ký")
+    print(f"Reset {store}: {args.courses} courses × {args.capacity} seats = "
+          f"{args.courses * args.capacity} seats, 0 registrations")
 
 
 if __name__ == "__main__":

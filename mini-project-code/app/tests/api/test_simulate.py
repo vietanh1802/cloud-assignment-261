@@ -11,7 +11,7 @@ def simulate(base_url, stage, students, headers=None):
 
 @pytest.fixture
 def lab(base_url):
-    """Reset stage trước và sau mô phỏng: lớp bị lấp đầy không ảnh hưởng test khác."""
+    """Reset stages before and after simulation so filled courses do not affect other tests."""
     used = []
 
     def fresh(stage):
@@ -44,7 +44,7 @@ def test_simulation_on_stage3_fills_exactly_and_shows_in_compare(base_url, lab):
     lab("stage3")
     assert simulate(base_url, "stage3", 200).status_code == 202
     s = lab_wait(base_url, "stage3", 200, timeout=90)
-    # 200 sinh viên dồn vào 2 lớp 50 chỗ, có bấm đúp: mỗi lớp đúng 50, không ai bị tính 2 lần
+    # 200 students target two 50-seat courses with double-clicks: each fills to exactly 50, nobody counted twice
     full = [c for c in s["courses"] if c["registered"]]
     assert [(c["registered"], c["enrolled"]) for c in full] == [(50, 50), (50, 50)]
     assert (s["registered"], s["rejected"], s["failed"], s["overbooking"]) == (100, 100, 0, 0)

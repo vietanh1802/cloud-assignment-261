@@ -1,7 +1,8 @@
-"""Demo Lab (chỉ admin): GET /lab/state?stage=, POST /lab/reset {stage}, GET /lab/compare.
+"""Demo Lab (admin-only): GET /lab/state?stage=, POST /lab/reset {stage}, GET /lab/compare.
 
-Reset sau burst 5.000 phải xoá hàng nghìn bản ghi trên bảng 25 WCU, lâu hơn 30 s của HTTP API, nên
-route chỉ đánh dấu "đang reset" rồi giao cho Lambda lab-reset chạy nền (ở máy: luồng), trả 202.
+Resetting after a 5,000-student burst requires deleting thousands of items on a 25 WCU table, which exceeds
+the 30 s HTTP API timeout; therefore the route marks the stage as "resetting", delegates to the lab-reset
+Lambda in the background (or a thread locally), and returns 202.
 """
 
 import json

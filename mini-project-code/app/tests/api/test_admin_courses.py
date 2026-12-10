@@ -7,7 +7,7 @@ from helpers import cancel, courses, headers_of, new_course, new_student, open_c
 
 
 def test_new_course_shows_in_catalog_and_accepts_registration(base_url, student):
-    assert wait_result(base_url, register(base_url, student["id"], open_course(base_url))) == "ok"  # receiver đã chạy
+    assert wait_result(base_url, register(base_url, student["id"], open_course(base_url))) == "ok"  # receiver already running
     cid = new_course(base_url, capacity=3)
     r = requests.get(f"{base_url}/courses", headers=student["headers"])
     added = {c["courseId"]: c for c in r.json()["courses"]}[cid]
@@ -58,7 +58,7 @@ def test_student_list_as_csv_opens_in_excel(base_url):
         assert wait_result(base_url, register(base_url, sid, cid)) == "ok"
     r = requests.get(f"{base_url}/admin/courses/{cid}/students?format=csv", headers=headers_of("admin"))
     assert r.status_code == 200 and r.headers["Content-Type"].startswith("text/csv")
-    assert r.content.startswith(b"\xef\xbb\xbf")  # BOM: Excel đọc đúng tiếng Việt
+    assert r.content.startswith(b"\xef\xbb\xbf")  # BOM: ensures Excel opens UTF-8 characters properly
     rows = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig"))))
     assert rows == [["No.", "Student ID", "Class code", "Class name"],
                     ["1", sids[0], cid, "Extra class " + cid], ["2", sids[1], cid, "Extra class " + cid]]

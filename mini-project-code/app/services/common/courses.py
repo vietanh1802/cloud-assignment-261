@@ -1,4 +1,4 @@
-"""GET /courses: danh sách lớp và số chỗ còn lại."""
+"""GET /courses: list of classes and remaining seat counts."""
 
 from common.api import response
 from common.aws import COURSES, ddb

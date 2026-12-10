@@ -1,8 +1,8 @@
-"""POST /lab/simulate {stage, students}: chia sinh viên ảo cho 20 Lambda lab-student chạy song song.
+"""POST /lab/simulate {stage, students}: distribute virtual students across 20 parallel lab-student Lambdas.
 
-Lambda sinh viên ảo được gọi bất đồng bộ (InvocationType=Event) nên route trả về ngay, số liệu trên
-Demo Lab tăng dần. Chúng gửi yêu cầu qua chính HTTP API (route kiểm thử) mà request này vừa đi vào.
-Ở máy không có STUDENT_FUNCTION: chạy handler sinh viên ảo bằng luồng.
+Virtual-student Lambdas are invoked asynchronously (InvocationType=Event) so the route returns immediately
+while Demo Lab metrics update live. They send requests through the same HTTP API (test routes) that received
+this request. Locally without STUDENT_FUNCTION, the virtual-student handler runs in background threads.
 """
 
 import json
@@ -18,8 +18,8 @@ from lab import student
 from lab.data import STAGES, add_run
 
 MAX_STUDENTS = 5000
-PARTS = 20  # = reserved concurrency của lab-student
-START_DELAY = 2  # giây: đủ cho Lambda khởi động, rồi 20 Lambda cùng bấm một lúc như giờ mở đăng ký
+PARTS = 20  # matches lab-student reserved concurrency
+START_DELAY = 2  # seconds: gives Lambdas time to start so all 20 fire together like registration opening time
 FUNCTION = os.environ.get("STUDENT_FUNCTION")
 
 
@@ -53,8 +53,8 @@ def handler(event, context):
         return bad(f"students must be a whole number from 1 to {MAX_STUDENTS}")
 
     add_run(stage, students=n)
-    run = "V" + uuid.uuid4().hex[:6]  # MSSV ảo mới mỗi lần, chạy lại không bị "duplicate"
-    courses = min(20, max(1, n // 100))  # mỗi lớp 50 chỗ nhận khoảng 100+ sinh viên
+    run = "V" + uuid.uuid4().hex[:6]  # fresh virtual student ID prefix per run so reruns do not hit "duplicate"
+    courses = min(20, max(1, n // 100))  # each 50-seat class receives roughly 100+ students
     at = time.time() + START_DELAY
     for part in range(PARTS):
         start({"stage": stage, "url": api_url(event), "run": run, "students": n, "courses": courses,

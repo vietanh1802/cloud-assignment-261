@@ -1,4 +1,4 @@
-"""Đưa dữ liệu của một stage về trạng thái đầu: 20 lớp C01–C20 × 50 chỗ, không có đăng ký."""
+"""Reset a stage's data to its initial state: 20 classes C01-C20 x 50 seats, zero registrations."""
 
 import time
 
@@ -26,7 +26,7 @@ def course_items(capacity=50):
 
 
 def patient(call, **kwargs):
-    """Bảng provisioned (Stage 1, 2) bị throttle khi xoá nhiều: chờ rồi thử lại tới khi được."""
+    """Provisioned tables (Stage 1, 2) throttle on bulk deletes: sleep and retry until succeeding."""
     while True:
         try:
             return call(**kwargs)
@@ -57,6 +57,6 @@ def reset(capacity=50, courses=COURSES, registrations=REGISTRATIONS, requests=RE
     clear(registrations, ["studentId", "courseId"])
     if requests:
         clear(requests, ["requestId"])
-    clear(courses, ["courseId"])  # cả lớp admin thêm, về đúng 20 lớp
+    clear(courses, ["courseId"])  # also removes admin-added classes, restoring exactly 20 classes
     for item in course_items(capacity):
         ddb.put_item(TableName=courses, Item=item)

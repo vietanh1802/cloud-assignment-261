@@ -33,7 +33,7 @@ def test_unknown_stage_is_rejected(base_url):
 
 
 def burst(base_url, stage, course_id, students=120, double_click=True):
-    """Nhiều sinh viên cùng bấm đăng ký lớp 50 chỗ (course_id: một mã hoặc list, chia đều), 10% bấm đúp."""
+    """Multiple students register concurrently for 50-seat courses (course_id: single ID or list, distributed evenly), with 10% double-clicking."""
     ids = [course_id] if isinstance(course_id, str) else course_id
     def one(i):
         sid, rid = "S" + uuid.uuid4().hex[:8], str(uuid.uuid4())
@@ -50,8 +50,8 @@ def course_of(state, course_id):
 def test_burst_on_stage1_overbooks_but_stays_out_of_real_catalog(base_url):
     ids = ["C05", "C06", "C07", "C08", "C09"]
     before = {cid: courses(base_url)[cid] for cid in ids}
-    # Race của Stage 1 xảy ra theo xác suất (server ở máy chạy lời gọi AWS lần lượt nên ít xen kẽ hơn trên AWS):
-    # thử tối đa 5 burst. Không bấm đúp: Stage 1 ghi đè cùng Registration nhưng vẫn tăng enrolled, che mất Overbooking
+    # Stage 1 race is probabilistic (local server serializes AWS calls, so interleaving is less frequent than on AWS):
+    # try up to 5 bursts. No double-click: Stage 1 overwrites the same Registration while still incrementing enrolled, masking Overbooking
     for _ in range(5):
         lab_reset(base_url, "stage1")
         burst(base_url, "stage1", ids, students=600, double_click=False)
@@ -59,7 +59,7 @@ def test_burst_on_stage1_overbooks_but_stays_out_of_real_catalog(base_url):
         if s["overbooking"]:
             break
     assert s["overbooking"] == sum(max(0, course_of(s, cid)["registered"] - 50) for cid in ids) > 0, s
-    assert {cid: courses(base_url)[cid] for cid in ids} == before  # Stage 3 (hệ thống thật) không thấy dữ liệu demo
+    assert {cid: courses(base_url)[cid] for cid in ids} == before  # Stage 3 (real system) does not see demo data
 
 
 def test_burst_on_stage3_fills_exactly_50_with_queue_drained(base_url):
@@ -89,7 +89,7 @@ def test_compare_shows_all_three_stages(base_url):
 def test_reset_stage3_removes_added_courses_and_failed_requests(base_url):
     added = new_course(base_url)
     send_to_dlq(base_url, "S" + uuid.uuid4().hex[:8], "C01")
-    deadline = time.time() + 30  # số message của SQS là xấp xỉ, trên AWS trễ vài giây
+    deadline = time.time() + 30  # SQS message count is approximate and lags by a few seconds on AWS
     while lab_state(base_url, "stage3")["failed"] < 1:
         assert time.time() < deadline
         time.sleep(1)
@@ -107,5 +107,5 @@ def test_reset_of_many_registrations_runs_in_background(base_url):
     r = requests.post(f"{base_url}/lab/reset", json={"stage": "stage2"}, headers=headers_of("admin"))
     assert r.status_code == 202
     assert r.json() == {"stage": "stage2", "status": "resetting"}
-    s = lab_reset(base_url, "stage2")  # gọi lại khi đang reset vẫn được
+    s = lab_reset(base_url, "stage2")  # calling reset again while a reset is in progress is allowed
     assert (s["registered"], s["resetting"]) == (0, False)

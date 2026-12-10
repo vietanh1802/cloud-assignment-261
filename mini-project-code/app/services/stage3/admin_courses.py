@@ -1,9 +1,9 @@
-"""Admin quản lý lớp Stage 3.
+"""Admin class management for Stage 3.
 
-GET   /admin/courses                               danh sách lớp (sĩ số, đã đăng ký)
-POST  /admin/courses {courseId, name, instructor, schedule, capacity}   thêm lớp
-PATCH /admin/courses {courseId, capacity}          sửa sĩ số, không nhỏ hơn số đã đăng ký
-GET   /admin/courses/{courseId}/students[?format=csv]   sinh viên của lớp, JSON hoặc CSV (mở bằng Excel)
+GET   /admin/courses                               list classes (capacity, enrolled count)
+POST  /admin/courses {courseId, name, instructor, schedule, capacity}   add a class
+PATCH /admin/courses {courseId, capacity}          update capacity (cannot be below enrolled count)
+GET   /admin/courses/{courseId}/students[?format=csv]   students in a class, JSON or CSV (Excel-friendly)
 """
 
 import base64
@@ -58,7 +58,7 @@ def add(data):
 def set_capacity(data):
     cid, cap = data["courseId"], data["capacity"]
     try:
-        # Cùng bản ghi với điều kiện enrolled < capacity của worker nên không có lúc vượt sĩ số.
+        # Same item guarded by worker's enrolled < capacity condition, so capacity is never exceeded.
         item = ddb.update_item(
             TableName=COURSES, Key={"courseId": {"S": cid}},
             UpdateExpression="SET #cap = :cap",
@@ -91,7 +91,7 @@ def handler(event, context):
 
 
 def registered(cid):
-    """Đếm bản ghi Registration thật của lớp (không có GSI theo courseId nên scan)."""
+    """Count actual Registration items for a class (no GSI on courseId, so scan)."""
     sids, kwargs = [], {"TableName": REGISTRATIONS, "FilterExpression": "courseId = :c",
                         "ExpressionAttributeValues": {":c": {"S": cid}}}
     while True:
@@ -115,7 +115,7 @@ def students(event, context):
         w = csv.writer(out)
         w.writerow(["No.", "Student ID", "Class code", "Class name"])
         w.writerows([i, sid, cid, name] for i, sid in enumerate(registered(cid), 1))
-        return {"statusCode": 200, "body": "﻿" + out.getvalue(),  # BOM để Excel đọc UTF-8
+        return {"statusCode": 200, "body": "﻿" + out.getvalue(),  # BOM so Excel reads UTF-8 properly
                 "headers": {"Content-Type": "text/csv; charset=utf-8",
                             "Content-Disposition": f'attachment; filename="{cid}.csv"'}}
     return response(200, {"courseId": cid, "name": name, "students": [{"studentId": s} for s in registered(cid)]})

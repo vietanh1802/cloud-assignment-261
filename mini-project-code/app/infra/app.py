@@ -1,4 +1,4 @@
-"""CDK app của mini-project: mọi stack, dựng bằng `cdk deploy --all`, dọn bằng `cdk destroy --all`.
+"""CDK app for the mini-project: all stacks, deployed with `cdk deploy --all`, cleaned up with `cdk destroy --all`.
 
     cdk synth                  # N = 5, Stage 1/2 provisioned 25 WCU / 25 RCU
     cdk deploy --all -c n=10 -c wcu=50 -c rcu=50
@@ -20,7 +20,7 @@ ctx = app.node.try_get_context
 env = Environment(account=os.environ.get("CDK_DEFAULT_ACCOUNT"), region="us-east-1")
 wcu, rcu = int(ctx("wcu") or 25), int(ctx("rcu") or 25)
 
-# Thứ tự: Web -> Auth (callback là domain CloudFront, mã kiểm thử) -> Stage 1/2/3 -> Lab -> Api -> WebFiles (config.js), Dashboard
+# Order: Web -> Auth (callback uses CloudFront domain, test key) -> Stage 1/2/3 -> Lab -> Api -> WebFiles (config.js), Dashboard
 web = WebStack(app, "ProjectWeb", env=env)
 auth = AuthStack(app, "ProjectAuth", web_url=web.url, env=env)
 key = auth.test_key

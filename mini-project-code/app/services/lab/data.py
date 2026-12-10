@@ -1,8 +1,8 @@
-"""Số liệu Demo Lab, đọc thẳng từ bảng của từng stage.
+"""Demo Lab metrics, read directly from each stage's tables.
 
-Tên bảng của stage qua env STAGEn_<COURSES|REGISTRATIONS|REQUESTS>_TABLE, hàng đợi Stage 3 qua
-STAGE3_QUEUE_URL, STAGE3_DLQ_URL. Kết quả mô phỏng (số sinh viên ảo, Rejected, Failed mà bảng của
-Stage 1/2 không lưu) nằm trong bảng Config của Stage 3 (LAB_TABLE), bản ghi key="lab-<stage>".
+Stage table names come from env STAGEn_<COURSES|REGISTRATIONS|REQUESTS>_TABLE, and Stage 3 queues from
+STAGE3_QUEUE_URL and STAGE3_DLQ_URL. Simulation results (virtual student count, Rejected, Failed, which
+Stage 1/2 tables do not store) live in Stage 3's Config table (LAB_TABLE) under key="lab-<stage>".
 """
 
 import os
@@ -15,7 +15,7 @@ from common.metrics import course_stats, queue_length, request_totals
 
 STAGES = ("stage1", "stage2", "stage3")
 LAB = os.environ.get("LAB_TABLE", "")
-ENV = {k: v for k, v in os.environ.items() if k.startswith("STAGE")}  # đọc lúc import như common/aws.py
+ENV = {k: v for k, v in os.environ.items() if k.startswith("STAGE")}  # read at import time like common/aws.py
 
 
 def env(stage, name):
@@ -28,7 +28,7 @@ def run(stage):
 
 
 def add_run(stage, **counts):
-    """Cộng dồn kết quả mô phỏng, vd add_run("stage2", rejected=3, failed=40). An toàn khi nhiều Lambda gọi cùng lúc."""
+    """Atomically accumulate simulation counts, e.g. add_run("stage2", rejected=3, failed=40). Safe under concurrent Lambdas."""
     ddb.update_item(
         TableName=LAB, Key={"key": {"S": f"lab-{stage}"}},
         UpdateExpression="ADD " + ", ".join(f"{k} :{k}" for k in counts),
@@ -36,12 +36,12 @@ def add_run(stage, **counts):
 
 
 def mark_resetting(stage):
-    """Xoá kết quả mô phỏng và đánh dấu đang reset; reset() xong thì xoá bản ghi này."""
+    """Clear simulation results and mark as resetting; reset() deletes this item when done."""
     ddb.put_item(TableName=LAB, Item={"key": {"S": f"lab-{stage}"}, "resetting": {"N": "1"}})
 
 
 def state(stage):
-    """Registered, Overbooking và số chỗ từng lớp đếm bản ghi Registration thật (như trang Theo dõi)."""
+    """Registered, Overbooking, and per-class counts are computed from actual Registration items (same as Monitor page)."""
     stats = course_stats(env(stage, "COURSES_TABLE"), env(stage, "REGISTRATIONS_TABLE"))
     r = run(stage)
     s = {"stage": stage, "students": r.get("students", 0), "registered": stats["registered"],
@@ -60,7 +60,7 @@ def compare():
 
 
 def reset(stage):
-    """Về 20 lớp × 50 chỗ, xoá đăng ký, request và kết quả mô phỏng của stage. Không đụng đợt đăng ký."""
+    """Reset to 20 classes x 50 seats, clearing registrations, requests, and simulation stats for the stage. Leaves registration round untouched."""
     seed.reset(courses=env(stage, "COURSES_TABLE"), registrations=env(stage, "REGISTRATIONS_TABLE"),
                requests=env(stage, "REQUESTS_TABLE"))
     ddb.delete_item(TableName=LAB, Key={"key": {"S": f"lab-{stage}"}})
@@ -68,8 +68,8 @@ def reset(stage):
         try:
             sqs.purge_queue(QueueUrl=env(stage, "QUEUE_URL"))
         except ClientError:
-            pass  # SQS chỉ cho purge 1 lần mỗi 60 s; message cũ không còn Request nên worker bỏ qua
-        dlq = env(stage, "DLQ_URL")  # xoá từng message để Failed về 0 kể cả khi vừa purge
+            pass  # SQS only allows 1 purge per 60 s; stale messages have no Request item so workers ignore them
+        dlq = env(stage, "DLQ_URL")  # delete messages individually so Failed returns to 0 even right after a purge
         while msgs := sqs.receive_message(QueueUrl=dlq, MaxNumberOfMessages=10).get("Messages"):
             sqs.delete_message_batch(QueueUrl=dlq, Entries=[
                 {"Id": str(i), "ReceiptHandle": m["ReceiptHandle"]} for i, m in enumerate(msgs)])

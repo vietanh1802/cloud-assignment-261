@@ -1,4 +1,4 @@
-"""Đọc request của HTTP API (payload 2.0) và trả JSON."""
+"""Parse HTTP API (payload format 2.0) requests and return JSON responses."""
 
 import base64
 import hmac
@@ -31,18 +31,18 @@ def fields(event, *names):
 
 
 def claims(event):
-    """Claims của token, do JWT authorizer (Cognito) của API Gateway đã kiểm chữ ký."""
+    """Token claims, already signature-verified by API Gateway's JWT authorizer (Cognito)."""
     return event.get("requestContext", {}).get("authorizer", {}).get("jwt", {}).get("claims") or {}
 
 
 def student_id(event):
-    """MSSV lấy từ token (claim username), không lấy từ body."""
+    """Student ID extracted from token (username claim), never from the request body."""
     c = claims(event)
     return c.get("cognito:username") or c.get("username")
 
 
 def is_admin(event):
-    """Trên AWS cognito:groups là chuỗi "[admin sv]", ở máy là list."""
+    """On AWS cognito:groups is a string "[admin sv]", while locally it is a list."""
     groups = claims(event).get("cognito:groups") or []
     if isinstance(groups, str):
         groups = groups.strip("[]").replace(",", " ").split()
@@ -50,7 +50,7 @@ def is_admin(event):
 
 
 def has_test_key(event):
-    """Route kiểm thử: header x-test-key phải đúng mã bí mật (env TEST_KEY)."""
+    """Test routes: x-test-key header must match the secret key (TEST_KEY env var)."""
     given = (event.get("headers") or {}).get("x-test-key", "")
     return bool(TEST_KEY) and hmac.compare_digest(given.encode(), TEST_KEY.encode())
 

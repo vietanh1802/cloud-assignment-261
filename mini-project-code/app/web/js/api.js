@@ -1,5 +1,5 @@
-// Gọi API và đăng nhập, dùng chung cho mọi trang. config.js đặt API_URL, và COGNITO khi deploy.
-// Trên AWS: Cognito Hosted UI (implicit grant) trả id token về #id_token=...; ở máy: login.html giả lập.
+// Shared API client and authentication helpers for all pages. config.js sets API_URL, and COGNITO when deployed.
+// On AWS: Cognito Hosted UI (implicit grant) returns the ID token in #id_token=...; locally: login.html mocks it.
 const API_URL = (window.API_URL || '').replace(/\/+$/, '');
 const COGNITO = window.COGNITO;
 const HOME = location.origin + '/';

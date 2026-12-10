@@ -1,4 +1,4 @@
-"""Một HTTP API cho cả ba stage, route theo routes.py. Route cần đăng nhập gắn JWT authorizer (Cognito)."""
+"""Single HTTP API for all three stages, routed according to routes.py. Routes requiring login attach a JWT authorizer (Cognito)."""
 
 from aws_cdk import CfnOutput, Stack
 from aws_cdk import aws_apigatewayv2 as apigw
