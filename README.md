@@ -91,7 +91,6 @@ mini-project-code/
 │   ├── local/       # Local moto server for offline development & testing
 │   └── tests/       # 78 automated pytest & Playwright E2E tests
 ├── tools/           # k6 load tests, table seeder, record verifier, EC2 runner
-├── analysis/        # Benchmark analysis scripts and chart generators
 ├── docs/img/        # Architecture diagram and UI preview used in README
 └── README.md        # Detailed deployment, testing, and benchmarking guide
 ```
